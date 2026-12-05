@@ -16,12 +16,14 @@ class Fill:
     price: float
     fee: float
 
-def simulate(bars, signal, cash=10_000, fee_bps=1, slippage_bps=2):
+def simulate(bars, signal, cash=10_000, fee_bps=1, slippage_bps=2, *, initial_target=0.0):
     if not all(isfinite(n) for n in (cash, fee_bps, slippage_bps)) or cash <= 0:
         raise ValueError("Expected positive capital and finite costs")
     if not 0 <= fee_bps < 10_000 or not 0 <= slippage_bps < 10_000:
         raise ValueError("Costs must be between zero and 10,000 bps")
-    shares, target = 0.0, 0.0
+    if not 0 <= initial_target <= 1:
+        raise ValueError("Initial allocation must be between zero and one")
+    shares, target = 0.0, initial_target
     equity, fills, closes = [], [], []
     previous = ""
     fee_rate, slip = fee_bps / 10_000, slippage_bps / 10_000
@@ -29,10 +31,12 @@ def simulate(bars, signal, cash=10_000, fee_bps=1, slippage_bps=2):
         if bar.date <= previous or any(not isfinite(p) or p <= 0 for p in (bar.open, bar.close)):
             raise ValueError("Expected increasing dates and positive finite prices")
         previous = bar.date
-        change = (target * (cash + shares * bar.open)) / bar.open - shares
-        price = bar.open * (1 + slip if change > 0 else 1 - slip)
-        if change > 0:
-            change = min(change, cash / (price * (1 + fee_rate)))
+        # Solve for the requested weight using equity after execution costs.
+        target_gap = target * (cash + shares * bar.open) - shares * bar.open
+        buying = target_gap > 0
+        price = bar.open * (1 + slip if buying else 1 - slip)
+        cash_per_share = price * (1 + fee_rate if buying else 1 - fee_rate)
+        change = target_gap / (bar.open + target * (cash_per_share - bar.open))
         if abs(change) > 1e-10:
             fee = abs(change) * price * fee_rate
             cash -= change * price + fee
@@ -57,7 +61,7 @@ def metrics(equity, initial=10_000):
     for value in equity:
         peak = max(peak, value)
         drawdown = min(drawdown, value / peak - 1)
-    returns = [value / prior - 1 for prior, value in zip([initial] + equity, equity)]
+    returns = [value / prior - 1 for prior, value in zip([initial, *equity], equity)]
     volatility = stdev(returns) if len(returns) > 1 else 0
     return {"total_return": equity[-1] / initial - 1,
             "annualized_return": (equity[-1] / initial) ** (252 / len(equity)) - 1,

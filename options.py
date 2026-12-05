@@ -1,5 +1,5 @@
 """European call and put pricing under geometric Brownian motion."""
-from math import erf, exp, isfinite, log, sqrt
+from math import erfc, exp, isfinite, log, sqrt
 from random import Random
 from statistics import mean, stdev
 
@@ -17,7 +17,7 @@ def black_scholes(spot, strike, rate, vol, years, kind="call"):
     d1 = (log(spot / strike) + (rate + vol**2 / 2) * years) / scale
     d2 = d1 - scale
     def cdf(x):
-        return 0.5 * (1 + erf(x / sqrt(2)))
+        return 0.5 * erfc(-x / sqrt(2))
     if kind == "call":
         return spot * cdf(d1) - discounted * cdf(d2)
     return discounted * cdf(-d2) - spot * cdf(-d1)
@@ -26,6 +26,9 @@ def monte_carlo(spot, strike, rate, vol, years, kind="call", paths=10_000, seed=
     validate(spot, strike, rate, vol, years, kind)
     if paths < 2:
         raise ValueError("At least two paths are required")
+    if vol == 0 or years == 0:
+        price = black_scholes(spot, strike, rate, vol, years, kind)
+        return {"estimate": price, "standard_error": 0.0, "ci95": [price, price]}
     rng = Random(seed)
     drift = (rate - vol**2 / 2) * years
     scale = vol * sqrt(years)

@@ -19,3 +19,31 @@ Four runnable Python projects inspired by [YeahFinance's quant roadmap](https://
 ## Verification
 
 `python -m unittest -v`
+
+## Reproduce the checks
+
+```sh
+python -m unittest -v
+python demo.py backtest --details > backtest.json
+python demo.py strategy --walk-forward
+python demo.py strategy --fee-bps 20 --slippage-bps 20
+python demo.py options --paths 100000
+python demo.py risk
+```
+
+- The fill log records dates, execution prices, quantities, and fees. Allocation targets are solved against equity after execution costs. The final position is marked at the last close.
+- The walk-forward study refits on 504 prior bars, then trades the next 126 bars. One account carries cash and positions across fold boundaries. Buy-and-hold enters at the first test open with the same cost settings. The output reports incomplete trailing bars excluded from evaluation.
+- The risk report compares inverse-volatility sizing with an equal-weight baseline using the same returns. Variance contributions can be negative when an asset hedges the portfolio. Historical tail estimates use the same sample as the weights.
+- The options tests cover a known Black-Scholes value, put-call parity, expiry, and a fixed-seed Monte Carlo estimate.
+
+## Example outputs
+
+These numbers use the bundled synthetic inputs except for the options row, which uses the model parameters shown by the CLI defaults. The price generator includes recurring trends that can favour moving-average strategies.
+
+| Check | Observed result |
+| --- | --- |
+| Backtest | 19 fills across 1,250 bars and 29.93 in fees on 10,000 starting capital |
+| Holdout cost sensitivity | Total return fell from 53.35% to 49.43% when fees rose from 1 to 20 bps and slippage rose from 2 to 20 bps per fill |
+| Walk-forward | Five complete folds and 630 evaluated bars. Strategy max drawdown was 10.38%, versus 31.76% for buy-and-hold |
+| Options | Black-Scholes 10.45. Monte Carlo 10.31 with 10,000 draws and a 95% interval of 10.02 to 10.60 |
+| Risk | Annualized sample volatility of 5.92% at inverse-volatility weights and 7.99% at equal weights |

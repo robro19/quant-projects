@@ -1,5 +1,6 @@
 """Run each project independently with deterministic examples or CSV data."""
 import argparse
+from dataclasses import asdict
 import csv
 from datetime import date, timedelta
 from math import exp, sin
@@ -9,7 +10,7 @@ from random import Random
 from backtest import Bar, crossover, metrics, simulate
 from options import black_scholes, monte_carlo
 from risk import risk_model
-from strategy import study
+from strategy import study, walk_forward
 
 def demo_bars():
     rng = Random(7)
@@ -46,7 +47,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="project", required=True)
     for name in ("backtest", "strategy", "risk"):
-        commands.add_parser(name).add_argument("--csv")
+        command = commands.add_parser(name)
+        command.add_argument("--csv")
+        if name in ("backtest", "strategy"):
+            command.add_argument("--fee-bps", type=float, default=1)
+            command.add_argument("--slippage-bps", type=float, default=2)
+    commands.choices["backtest"].add_argument("--details", action="store_true",
+                                               help="Include dated equity observations and individual fills")
+    strategy = commands.choices["strategy"]
+    strategy.add_argument("--trials", type=int, default=100)
+    strategy.add_argument("--walk-forward", action="store_true")
+    strategy.add_argument("--train-bars", type=int, default=504)
+    strategy.add_argument("--test-bars", type=int, default=126)
     options = commands.add_parser("options")
     for name, default in (("spot", 100), ("strike", 100), ("rate", 0.05), ("vol", 0.2), ("years", 1)):
         options.add_argument("--" + name, type=float, default=default)
@@ -65,11 +77,20 @@ def main():
         result = risk_model(assets)
     else:
         bars = load_bars(args.csv) if args.csv else demo_bars()
+        costs = dict(fee_bps=args.fee_bps, slippage_bps=args.slippage_bps)
         if args.project == "strategy":
-            result = study(bars)
+            if args.walk_forward:
+                result = walk_forward(bars, args.train_bars, args.test_bars, **costs)
+            else:
+                result = study(bars, trials=args.trials, **costs)
         else:
-            equity, fills = simulate(bars, crossover(20, 50))
-            result = {"bars": len(bars), "fills": len(fills), "final_equity": equity[-1], **metrics(equity)}
+            equity, fills = simulate(bars, crossover(20, 50), **costs)
+            result = {"bars": len(bars), "fills": len(fills), **costs, **metrics(equity),
+                      "final_equity": equity[-1], "total_fees": sum(fill.fee for fill in fills)}
+            if args.details:
+                result["equity_curve"] = [{"date": bar.date, "equity": value}
+                                          for bar, value in zip(bars, equity)]
+                result["fill_log"] = [asdict(fill) for fill in fills]
     if args.project != "options":
         result["data_source"] = "user-supplied CSV" if args.csv else "synthetic demonstration"
     print(json.dumps(result, indent=2, allow_nan=False))
