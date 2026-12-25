@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Forecast desk · Field Lab</title>
+  <style>
+    :root {
+      --navy: #182e38;
+      --ink: #18323e;
+      --mute: #53666f;
+      --rule: #cbd5d6;
+      --paper: #fafbf8;
+      --sea: #007163;
+      --coral: #a54724;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      font:
+        15px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    .frame {
+      max-width: 1260px;
+      padding: 0 4%;
+      margin: auto;
+    }
+    header {
+      background: var(--navy);
+      color: white;
+    }
+    .frame,
+    .row,
+    .actions,
+    nav,
+    .fields,
+    .key {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .frame,
+    .row {
+      justify-content: space-between;
+    }
+    .frame {
+      min-height: 64px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.7px;
+    }
+    .brand small {
+      border-left: 1px solid #789099;
+      padding-left: 14px;
+      letter-spacing: 0;
+      color: #cadbdc;
+      font-weight: 400;
+      font-size: 14px;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      accent-color: var(--sea);
+    }
+    button,
+    select,
+    summary {
+      cursor: pointer;
+    }
+    button,
+    select {
+      background: #fff;
+      border: 1px solid #a4b4b9;
+      border-radius: 4px;
+      padding: 8px 12px;
+      color: var(--ink);
+      font-size: 14px;
+      min-height: 38px;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--sea);
+      color: var(--sea);
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid #d58036;
+      outline-offset: 2px;
+    }
+    header button {
+      background: transparent;
+      color: white;
+      border-color: #82999f;
+    }
+    header button:hover {
+      color: white;
+      background: #2e4a55;
+      border-color: #d6e4e7;
+    }
+    nav {
+      border-bottom: 1px solid var(--rule);
+      gap: 25px;
+      overflow: auto;
+    }
+    nav button {
+      padding: 16px 0 13px;
+      background: transparent;
+      white-space: nowrap;
+      border: none;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+      font-size: 15px;
+    }
+    nav [aria-pressed="true"] {
+      color: var(--sea);
+      border-color: currentColor;
+      font-weight: 600;
+    }
+    h1 {
+      font:
+        normal clamp(30px, 3.2vw, 45px)/1.14 Georgia,
+        serif;
+      letter-spacing: -1.35px;
+      margin: 8px 0;
+    }
+    h2 {
+      font-size: 17px;
+      letter-spacing: -0.3px;
+      margin: 0;
+    }
+    p {
+      margin: 6px 0;
+      color: var(--mute);
+    }
+    .kicker,
+    .label {
+      font: 11px/1.5 var(--mono);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+    .kicker {
+      color: var(--sea);
+      font-weight: bold;
+    }
+    .title {
+      margin: 32px 0 20px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .fields {
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #sources {
+      background: #eef4f1;
+      border-bottom: 1px solid #a8bfba;
+      padding: 18px;
+    }
+    #sources p {
+      max-width: 90ch;
+      font-size: 14px;
+    }
+    #sources .actions {
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    #status {
+      display: block;
+      color: var(--coral);
+      margin: 8px 0 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.68fr) minmax(310px, 1fr);
+      border-block: 1px solid var(--rule);
+    }
+    .plot {
+      padding: 24px 28px 20px 0;
+      min-width: 0;
+    }
+    .side {
+      padding: 24px 0 20px 30px;
+      border-left: 1px solid var(--rule);
+      min-width: 0;
+    }
+    #plot {
+      display: block;
+      width: 100%;
+      height: 238px;
+      margin-top: 10px;
+    }
+    #plot text {
+      fill: var(--mute);
+      font: 11px var(--mono);
+    }
+    .key {
+      font-size: 12px;
+      gap: 16px;
+      color: var(--mute);
+      flex-wrap: wrap;
+    }
+    .key span:before {
+      display: inline-block;
+      content: "";
+      width: 15px;
+      height: 3px;
+      margin: 0 6px 3px 0;
+      background: var(--sea);
+    }
+    .key span + span:before {
+      background: var(--coral);
+    }
+    #headline {
+      font:
+        normal clamp(28px, 3vw, 41px)/1.18 Georgia,
+        serif;
+      letter-spacing: -1px;
+      color: var(--sea);
+      margin: 10px 0;
+    }
+    #basis {
+      font-size: 13px;
+    }
+    #outcome {
+      background: #e8f2ee;
+      padding: 12px 14px;
+      margin-top: 16px;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      font-weight: 600;
+      color: #19594e;
+    }
+    #outcome button {
+      background: var(--sea);
+      color: white;
+      border: 0;
+    }
+    #numbers {
+      margin-top: 18px;
+    }
+    .stat {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #dae1e0;
+      padding: 8px 0;
+      font-size: 14px;
+      color: var(--mute);
+    }
+    .stat strong {
+      color: var(--ink);
+    }
+    #time {
+      min-width: 35px;
+      flex: 1;
+      cursor: pointer;
+    }
+    #cursor {
+      font: 13px var(--mono);
+      color: var(--ink);
+    }
+    #period {
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    #period button {
+      font-size: 13px;
+      min-height: 32px;
+      padding: 4px 8px;
+    }
+    #resetTime {
+      color: var(--sea);
+    }
+    .tests {
+      padding: 22px 0 10px;
+    }
+    .tests p,
+    details p,
+    footer p {
+      font-size: 13px;
+    }
+    .scroll {
+      overflow-x: auto;
+      max-height: 340px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #d9dfdf;
+      white-space: nowrap;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    th {
+      font-size: 12px;
+      color: var(--mute);
+      font-weight: 500;
+      background: #f0f3ef;
+      position: sticky;
+      top: 0;
+    }
+    td {
+      font-family: var(--mono);
+    }
+    td:first-child {
+      font: inherit;
+    }
+    tr.pick {
+      color: #00574e;
+      background: #e8f2ee;
+    }
+    summary {
+      padding: 14px 0;
+      font-weight: 600;
+    }
+    details {
+      border-bottom: 1px solid var(--rule);
+    }
+    details p {
+      max-width: 88ch;
+      padding-bottom: 10px;
+    }
+    footer {
+      margin: 20px 0 36px;
+    }
+    #about {
+      max-width: 75ch;
+    }
+    @media (max-width: 840px) {
+      .grid {
+        display: block;
+      }
+      .plot,
+      .side {
+        padding: 18px 0;
+      }
+      .side {
+        border: 0;
+        border-top: 1px solid var(--rule);
+      }
+      .side {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      #numbers {
+        margin-top: 0;
+      }
+      .title {
+        margin-top: 22px;
+      }
+      nav {
+        gap: 18px;
+      }
+    }
+    @media (max-width: 580px) {
+      body {
+        font-size: 14px;
+      }
+      .side {
+        display: block;
+      }
+      #numbers {
+        margin-top: 12px;
+      }
+      .brand small {
+        display: none;
+      }
+      .frame {
+        min-height: 56px;
+      }
+      .actions {
+        gap: 6px;
+      }
+      .actions button,
+      select {
+        padding: 7px 8px;
+        font-size: 13px;
+      }
+      .fields {
+        gap: 10px;
+      }
+      #plot {
+        height: 190px;
+      }
+      .row {
+        gap: 8px;
+      }
+      .plot .row:first-child {
+        flex-wrap: wrap;
+      }
+      #period #time {
+        order: -1;
+        flex-basis: 100%;
+      }
+      .stat {
+        padding: 6px 0;
+      }
+      .label {
+        font-size: 10px;
+      }
+      th,
+      td {
+        padding: 8px 6px;
+      }
+      h1 {
+        font-size: 31px;
+      }
+      nav {
+        flex-wrap: wrap;
+        gap: 0 16px;
+        justify-content: center;
+      }
+      nav button {
+        padding: 11px 0 8px;
+      }
+      nav button {
+        font-size: 14px;
+      }
+      .kicker {
+        font-size: 10px;
+      }
+      .tests h2 {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <header>
+    <div class="frame">
+      <div class="brand">
+        <svg width="25" height="26" viewBox="0 0 25 26" aria-hidden="true">
+          <path
+            d="M2 25V2H24M8 25V8H24M14 25V14H24"
+            stroke="#89d0bd"
+            fill="none"
+            stroke-width="3"
+          /></svg
+        >Field Lab <small>Forecast desk</small>
+      </div>
+      <div class="actions">
+        <button id="load" aria-expanded="false" aria-controls="sources">
+          Data files</button
+        ><button id="save">Export ↓</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="Research project"></nav>
+    <section id="sources" hidden>
+      <h2>Replace the current dataset</h2>
+      <p id="format"></p>
+      <p>
+        Download the example first. Use the same header, units and dates in
+        order. Import replaces this dataset for this browser session. Files stay
+        on your device.
+      </p>
+      <div class="actions">
+        <button id="sample">Example CSV</button
+        ><button id="open">Choose CSV</button
+        ><input id="upload" type="file" accept=".csv" hidden /><button
+          id="reset"
+        >
+          Restore original
+        </button>
+      </div>
+    </section>
+    <output id="status" role="status"></output>
+    <div class="row title">
+      <div>
+        <div class="kicker" id="source"></div>
+        <h1></h1>
+        <p id="about"></p>
+      </div>
+      <div class="fields">
+        <label id="company"
+          ><span class="label">Company</span
+          ><select id="ticker"></select></label
+        ><label
+          ><span class="label">Model</span
+          ><select id="method"></select></label
+        ><label id="friction"
+          ><span class="label">Cost per $ traded</span
+          ><select id="fee">
+            <option value="0">0 bps</option>
+            <option value="10" selected>10 bps</option>
+            <option value="25">25 bps</option>
+            <option value="50">50 bps</option>
+          </select></label
+        >
+      </div>
+    </div>
+    <section class="grid">
+      <div class="plot">
+        <div class="row">
+          <h2 id="plotLabel"></h2>
+          <div class="key"></div>
+        </div>
+        <svg
+          id="plot"
+          role="img"
+          aria-label="Earlier observations and estimates"
+        ></svg>
+        <div class="row" id="period">
+          <button id="prev" aria-label="Earlier target">←</button
+          ><input
+            id="time"
+            type="range"
+            min="0"
+            aria-label="Forecast position"
+          /><button id="next" aria-label="Later target">→</button
+          ><output id="cursor"></output><button id="resetTime">Latest</button>
+        </div>
+      </div>
+      <div class="side">
+        <div>
+          <div class="label" id="target"></div>
+          <div id="headline"></div>
+          <p id="basis"></p>
+          <div id="outcome"></div>
+        </div>
+        <div id="numbers"></div>
+      </div>
+    </section>
+    <section class="tests">
+      <h2>Earlier results</h2>
+      <p id="sampleInfo"></p>
+      <div class="scroll"><table id="scores"></table></div>
+    </section>
+    <details id="holdings">
+      <summary>All positions</summary>
+      <div class="scroll"><table id="weights"></table></div>
+    </details>
+    <details>
+      <summary>How this forecast works</summary>
+      <p id="explain"></p>
+    </details>
+    <footer>
+      <p>
+        Historical research · Estimates follow the last observation in the file.
+        No live feed or order execution. Replaying revised data cannot recover
+        what was published in real time.
+      </p>
+    </footer>
+  </main>
+  <script>
+    const seed = __SOURCES__;
+    /*ENGINE*/
+    /*SCREEN*/
+  </script>
+</html>

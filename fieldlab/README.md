@@ -1,5 +1,9 @@
 # Field Lab
 
+**[Download the forecast desk](desk.html)** to generate new estimates for all five studies. Open the downloaded HTML file locally, import a CSV or replay a past forecast before revealing the outcome. [Instructions, results and limitations](DESK.md)
+
+![Stock range replay and model comparison](desk.png)
+
 Five quantitative research projects inspired by [Dylan’s reel](https://www.instagram.com/reel/DhQDf9VtuZl/). Open **report.html** after downloading the repository to explore the saved run offline. Switch studies, scrub through observations, replay the volatility shock or export a study as JSON. No API keys, brokerage connections or network requests are needed.
 
 ![Desktop preview of the earnings analysis](preview.png)

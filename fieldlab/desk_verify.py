@@ -1,0 +1,160 @@
+"""Reproduce comparisons and validate browser forecasts against Python."""
+
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.optimize import minimize
+
+from challenge import inventory, options
+from check_release import equivalent
+from desk_build import inputs
+from forward import earnings_model
+from replication import stock_bands
+from transfer import summarize
+
+BASE = Path(__file__).resolve().parent
+
+
+def node(*args):
+    return json.loads(
+        subprocess.check_output(
+            ["node", *args], cwd=BASE, input=json.dumps(inputs()), text=True
+        )
+    )
+
+
+def verify():
+    rows = node("desk_test.cjs")
+    extra = node(
+        "-e",
+        """
+    const d=require('./desk.js'), files=JSON.parse(require('fs').readFileSync(0,'utf8'))
+    const get=i=>d.parse(files[i],i,'2026-12-25')
+    console.log(JSON.stringify([d.risk(get(1),true),d.risk(get(3),false),d.portfolio(d.matrix(get(2)))]))
+    """,
+    )
+    firms, oil, panel, btc = [list(csv.reader(x.splitlines()))[1:] for x in inputs()]
+    calibration = {}
+    for reference, raw, actual in [
+        (inventory, oil, extra[0]),
+        (options, btc, extra[1]),
+    ]:
+        expected = reference([(d, float(a), float(b)) for d, a, b in raw])
+        match = actual[-len(expected) - 1 : -1]
+        assert [r["date"] for r in match] == [r[0] for r in expected]
+        np.testing.assert_allclose(
+            [[r["y"], *r["p"]] for r in match],
+            [r[2:] for r in expected],
+            atol=1e-9,
+            rtol=1e-9,
+        )
+        is_oil = reference is inventory
+        span = 104 if is_oil else 180
+        data = np.array([[r["y"], *r["p"]] for r in actual[:-1]])
+        z = data if is_oil else np.log(data)
+        errors = np.abs(z[:, :1] - z[:, 1:])
+        assert all(r["bands"] is None for r in actual[:span])
+        hit = []
+        for t in range(span, len(actual)):
+            width = np.sort(errors[t - span : t], axis=0)[
+                int(np.ceil(0.9 * (span + 1))) - 1
+            ]
+            pred = np.array(actual[t]["p"])
+            center = pred if is_oil else np.log(pred)
+            pair = np.stack([center - width, center + width], axis=1)
+            np.testing.assert_allclose(
+                actual[t]["bands"], pair if is_oil else np.exp(pair), atol=1e-9
+            )
+            if t < len(data):
+                hit.append(errors[t] <= width)
+        calibration[reference.__name__] = {
+            "start": actual[span]["date"],
+            "end": actual[-2]["date"],
+            "n": len(hit),
+            "coverage": np.mean(hit, axis=0).tolist(),
+        }
+        print(reference.__name__, len(match), "matched", file=sys.stderr)
+    for end, name, y, last, blend, _ in rows["factory"]:
+        prior = [
+            float(v) for d, s, f, v, _ in firms if s == name and d < end and f < end
+        ]
+        np.testing.assert_allclose(
+            [last, blend], np.array(earnings_model(prior))[[0, 2]]
+        )
+    dates = sorted({r[0] for r in panel})
+    names = sorted({r[1] for r in panel})
+    n = len(names)
+    R, V = (
+        np.array([r[2:] for r in sorted(panel)], float)
+        .reshape(len(dates), n, 2)
+        .transpose(2, 0, 1)
+        / 100
+    )
+    ref = stock_bands(dates, names, R, V)
+    assert [list(r[:2]) for r in ref] == [r[:2] for r in rows["paths"]]
+    for a, b in zip(ref, rows["paths"], strict=True):
+        np.testing.assert_allclose([*a[2:5], *a[-2:]], b[2:7], atol=1e-9)
+        np.testing.assert_allclose(
+            0.35 * np.array(a[3:5]) + 0.65 * np.array(a[-2:]), b[-2:]
+        )
+    # Independently optimize both caps and recompute transaction costs.
+    previous = np.zeros((3, n))
+    assert len(extra[2]) == len(dates) - 23
+    for t, row in enumerate(extra[2], 24):
+        cov = np.cov(R[t - 24 : t].T)
+        cov = 0.8 * cov + 0.2 * np.diag(np.diag(cov))
+        cov /= np.trace(cov)
+        w = np.array(row["w"])
+        np.testing.assert_allclose(w.sum(axis=1), 1, atol=1e-8)
+        np.testing.assert_allclose(w[0], 1 / n)
+        for v, cap in zip(w[1:], [0.30, 0.15], strict=True):
+            assert v.min() >= -1e-9 and v.max() <= cap + 1e-9
+            fit = minimize(
+                lambda x, cov=cov: x @ cov @ x,
+                w[0],
+                jac=lambda x, cov=cov: 2 * cov @ x,
+                method="SLSQP",
+                bounds=[(0, cap)] * n,
+                constraints=[{"type": "eq", "fun": lambda x: x.sum() - 1}],
+                options={"ftol": 1e-13},
+            )
+            assert fit.success
+            np.testing.assert_allclose(v, fit.x, atol=1e-5)
+        if t < len(dates):
+            gross = 1 + w @ R[t]
+            cost = 0.001 * np.abs(w - previous).sum(axis=1)
+            np.testing.assert_allclose(
+                100 * (gross * (1 - cost) - 1), row["net"], atol=1e-9
+            )
+            previous = w * (1 + R[t]) / gross[:, None]
+    result = {"rolling_ranges": calibration}
+    for k, models in {
+        "factory": ["Last", "70/30 blend", "Adaptive blend"],
+        "paths": ["Gaussian", "Adaptive", "35/65 blend"],
+        "clusters": ["Equal", "30% cap", "15% cap"],
+    }.items():
+        record = summarize(k, rows[k])
+        result[k] = {
+            **{
+                key: v
+                for key, v in record.items()
+                if key not in ("note", "models", "title", "unit")
+            },
+            "models": models,
+        }
+    return result
+
+
+if __name__ == "__main__":
+    results = verify()
+    if sys.argv[1:] == ["--write"]:
+        (BASE / "desk_scores.json").write_text(
+            json.dumps(results, indent=2, allow_nan=False) + "\n"
+        )
+    else:
+        equivalent(json.loads((BASE / "desk_scores.json").read_text()), results)
+        print("Browser calculations and saved scores verified.")

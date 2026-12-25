@@ -151,7 +151,10 @@ function earnings(rows, name) {
       b = loss.map((v) => Math.abs(v.p[1] - v.y));
     const w = (sum(b) + 0.5) / (sum(e) + sum(b) + 1);
     out.push({
-      cut: old.at(-1)[2],
+      cut: old
+        .map((v) => v[2])
+        .sort()
+        .at(-1),
       date: r[t]?.[0] || "Next report",
       filed: r[t]?.[2],
       y: r[t]?.[3] ?? null,
@@ -203,7 +206,27 @@ function risk(rows, oil) {
             ),
             Math.exp(f),
           ];
+      // Only settled forecast errors enter the rolling interval.
+      const span = oil ? 104 : 180;
+      const bands =
+        out.length < span
+          ? null
+          : p.map((pred, j) => {
+              const errors = out
+                .slice(-span)
+                .map((r) =>
+                  oil
+                    ? Math.abs(r.y - r.p[j])
+                    : Math.abs(Math.log(r.y) - Math.log(r.p[j])),
+                )
+                .sort((a, b) => a - b);
+              const radius = errors[Math.ceil(0.9 * (span + 1)) - 1];
+              return oil
+                ? [pred - radius, pred + radius]
+                : [pred * Math.exp(-radius), pred * Math.exp(radius)];
+            });
       out.push({
+        bands,
         cut: rows[t - 1][0],
         date: add(rows[t - 1][0], oil ? 7 : 1),
         y: y === null ? null : oil ? y : rows[t][1],

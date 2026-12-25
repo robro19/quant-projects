@@ -1,16 +1,38 @@
 """Normalize the additional industrial company holdouts. See DESK.md."""
 
 import csv
-from datetime import date
 import json
-from pathlib import Path
 import sys
+from datetime import date
+from pathlib import Path
 
 import numpy as np
+
 from daily_panel import aggregate
 
 CIKS = {"KMT": 55242, "MLI": 89439, "SNA": 91440, "MTW": 61986, "CMI": 26172}
-STOCKS = "LMT ETN PH MAR DUK EMR SHW NOC ITW FCX TGT FDX APD CMI FAST ROK MLM VMC SNA ALB".split()
+STOCKS = [
+    "LMT",
+    "ETN",
+    "PH",
+    "MAR",
+    "DUK",
+    "EMR",
+    "SHW",
+    "NOC",
+    "ITW",
+    "FCX",
+    "TGT",
+    "FDX",
+    "APD",
+    "CMI",
+    "FAST",
+    "ROK",
+    "MLM",
+    "VMC",
+    "SNA",
+    "ALB",
+]
 
 
 def filings(root):
