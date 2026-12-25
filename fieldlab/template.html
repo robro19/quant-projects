@@ -868,6 +868,88 @@
         margin-top: 6px;
       }
     }
+    #experiments {
+      border-top: 2px solid var(--ink);
+      margin: 32px 0 0;
+      padding: 15px 0;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #experiments[hidden] {
+      display: none;
+    }
+    #experiments button {
+      font-weight: 600;
+      color: var(--ink);
+      background: white;
+      border-color: var(--line);
+    }
+    #experiments button[aria-pressed="true"] {
+      background: #173b50;
+      color: white;
+      border-color: #173b50;
+    }
+    #transfer {
+      margin-top: 0;
+      border-top: 0;
+      padding-top: 10px;
+    }
+    #trace {
+      border: 1px solid var(--line);
+      padding: 14px 18px;
+      margin-bottom: 22px;
+    }
+    #trace svg {
+      display: block;
+      width: 100%;
+      height: 164px;
+      cursor: crosshair;
+      touch-action: pan-y;
+    }
+    #trace .head {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    #trace input {
+      display: block;
+      width: 100%;
+      margin: 4px 0 14px;
+      accent-color: #173b50;
+    }
+    #trace output {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+      font: 13px var(--mono);
+      color: var(--ink);
+    }
+    #trace .axis {
+      margin-top: 12px;
+    }
+    #trace output span {
+      border-left: 4px solid;
+      padding-left: 7px;
+    }
+    #transfer .estimate {
+      padding: 12px 14px;
+      background: #eef6f4;
+      border-left: 3px solid #006557;
+    }
+    @media (max-width: 600px) {
+      #trace {
+        padding: 12px;
+      }
+      #trace select {
+        max-width: 100%;
+      }
+      #trace output {
+        font-size: 12px;
+      }
+    }
   </style>
   <main>
     <header>
@@ -909,6 +991,7 @@
       <div id="detail"></div>
     </div>
     <p id="note"></p>
+    <div id="experiments" role="group" aria-label="Historical study"></div>
     <section id="transfer" tabindex="-1"></section>
     <div id="replication"></div>
     <section id="validation"></section>
@@ -1652,6 +1735,106 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       };
     }
+    function studies(d, i) {
+      const menu = $("#experiments");
+      menu.replaceChildren();
+      menu.hidden = !d.challenge;
+      if (!d.challenge) {
+        comparison(d.transfer);
+        return;
+      }
+      const buttons = [d.challenge, d.transfer].map((t) => {
+        const b = document.createElement("button");
+        b.textContent = t.title + " · " + t.start.slice(0, 4);
+        b.onclick = () => {
+          buttons.forEach((x) => x.setAttribute("aria-pressed", x === b));
+          comparison(t);
+          if (t.series) trace(t, i);
+        };
+        menu.append(b);
+        return b;
+      });
+      buttons[0].click();
+    }
+    function trace(t, i) {
+      const root = document.createElement("section");
+      root.id = "trace";
+      const name = [
+        "Sales change (%)",
+        "Inventory change (million barrels)",
+        "Monthly coverage (%)",
+        "Growth of 100 after costs",
+        "Realized volatility (%)",
+      ][i];
+      const observed = ["Observed", "Observed", "Target", "Cash", "Observed"][
+        i
+      ];
+      root.innerHTML = `<div class="head"><strong>${name}</strong><select aria-label="Plotted model">${t.models.map((m, j) => `<option value="${j}">${m}</option>`).join("")}</select></div>
+      <div class="head axis"><small></small><small></small></div><svg viewBox="0 0 900 164" preserveAspectRatio="none" role="img" aria-label="${name} across the full test period"></svg>
+      <input type="range" aria-label="Historical observation" min="0" max="${t.series.length - 1}" value="${t.series.length - 1}"/>
+      <output></output>`;
+      $("#transfer").append(root);
+      const select = root.querySelector("select"),
+        range = root.querySelector("input"),
+        svg = root.querySelector("svg"),
+        out = root.querySelector("output");
+      select.selectedIndex = t.scores.indexOf(Math.min(...t.scores));
+      let rows = t.series;
+      const filter = document.querySelector(
+        '#transfer [aria-label="Score period"]',
+      );
+      filter.addEventListener("change", () => {
+        rows = t.series.filter((r) => r[0].startsWith(filter.value));
+        range.max = rows.length - 1;
+        range.value = rows.length - 1;
+        draw();
+      });
+      const x = (j) =>
+        rows.length === 1 ? 450 : 4 + (892 * j) / (rows.length - 1);
+      function seek() {
+        const j = Number(range.value),
+          r = rows[j],
+          k = select.selectedIndex;
+        const cursor = svg.querySelector("line");
+        cursor.setAttribute("x1", x(j));
+        cursor.setAttribute("x2", x(j));
+        out.innerHTML = `<strong>${r[0]}</strong><span style="border-color:#155da0">${observed} ${fmt(r[1])}</span><span style="border-color:#b6501d">${t.models[k]} ${fmt(r[k + 2])}</span>`;
+        range.setAttribute("aria-valuetext", out.innerText);
+      }
+      function draw() {
+        const cols = [1, select.selectedIndex + 2];
+        const vals = rows.flatMap((row) => cols.map((c) => row[c]));
+        const lo = Math.min(...vals),
+          hi = Math.max(...vals);
+        const axis = root.querySelectorAll(".axis small");
+        axis[0].textContent =
+          rows[0][0].split(" ")[0] + " to " + rows.at(-1)[0].split(" ")[0];
+        axis[1].textContent = "Range " + fmt(lo) + " to " + fmt(hi);
+        svg.setAttribute("aria-label", name + " · " + axis[0].textContent);
+        const y = (v) => 154 - (144 * (v - lo)) / (hi - lo || 1);
+        svg.innerHTML =
+          '<path d="M4 10H896 M4 82H896 M4 154H896" stroke="#d9e2e6"/>' +
+          cols
+            .map(
+              (c, k) =>
+                `<polyline fill="none" vector-effect="non-scaling-stroke" stroke="${k ? "#b6501d" : "#155da0"}" stroke-width="1.6" points="${rows.map((r, j) => x(j) + "," + y(r[c])).join(" ")}"/>`,
+            )
+            .join("") +
+          '<line y1="4" y2="160" stroke="#162835" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>';
+        seek();
+      }
+      svg.onpointermove = svg.onpointerdown = (e) => {
+        const rect = svg.getBoundingClientRect();
+        range.value = Math.round(
+          ((((e.clientX - rect.left) * 900) / rect.width - 4) / 892) *
+            (rows.length - 1),
+        );
+        seek();
+      };
+      range.oninput = seek;
+      select.onchange = draw;
+      draw();
+    }
     function comparison(t) {
       const panel = $("#transfer");
       panel.hidden = $("#jump").hidden = !t;
@@ -1661,6 +1844,7 @@
       panel.innerHTML = `
         <small>HISTORICAL TEST &nbsp; / &nbsp; ${t.start} to ${t.end}</small>
         <h2>${t.title}</h2><p>${t.note}</p>
+        ${t.nowcast ? `<p class="estimate"><strong>Estimate for ${t.nowcast.target} · ${t.nowcast.level.toFixed(3)} million barrels</strong><br>Last reported level ${t.nowcast.last_level.toFixed(3)} million on ${t.nowcast.last_week}. The estimate has no observed outcome in this snapshot.</p>` : ""}
         <div class="compare-grid">
           <div>
             <div class="period-label"><small>${t.unit} · Lower is better</small>
@@ -1680,6 +1864,11 @@
           </div>
         </div>`;
       const [period, reference] = panel.querySelectorAll("select");
+      if (years.length === 1) {
+        $("#annual").hidden = true;
+        $("#annual").style.display = "none";
+        period.hidden = true;
+      }
       function refresh() {
         const values = t.by_year[period.value] || t.scores;
         $("#period-scores").innerHTML = values
@@ -1716,11 +1905,10 @@
           " · " +
           fmt(Math.abs(delta)) +
           (delta >= 0 ? " lower" : " higher") +
-          " score. Lower in " +
-          wins +
-          " of " +
-          years.length +
-          " years.";
+          " score." +
+          (years.length > 1
+            ? " Lower in " + wins + " of " + years.length + " years."
+            : "");
         $("#confidence").textContent =
           "Full-period reduction, 95% block interval [" +
           lo.toFixed(3) +
@@ -1964,7 +2152,7 @@
       companion(i, d, detail);
       validation(i, d);
       replicate(d);
-      comparison(d.transfer);
+      studies(d, i);
       forecast(i, d);
       $("#save").onclick = () => {
         const a = document.createElement("a");

@@ -10,6 +10,8 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ## Out-of-sample results
 
+[Five additional model comparisons](CHALLENGE.md) cover local Cushing inventories, steel sales, earlier industry returns and new Bitcoin observations. Use **Compare models** to switch studies, choose a year and inspect dated predictions.
+
 [Five new historical comparisons](TRANSFER.md) include 10,336 scored rows. Open **Compare models** in any study to switch years and benchmarks. The new tests use other markets and companies. Each study explains the limits of the comparison.
 
 

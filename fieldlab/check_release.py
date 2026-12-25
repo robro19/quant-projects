@@ -66,6 +66,12 @@ def main(browser):
             )
         equivalent(read(root / "forecasts.json"), read(dest / "forecasts.json"))
         shutil.copy(root / "forecasts.json", dest)
+        with (dest / "challenge.json").open("w") as f:
+            subprocess.run(
+                [sys.executable, "challenge.py"], cwd=dest, stdout=f, check=True
+            )
+        equivalent(read(root / "challenge.json"), read(dest / "challenge.json"))
+        shutil.copy(root / "challenge.json", dest)
         run("transfer.py")
         equivalent(read(root / "transfer.json"), read(dest / "transfer.json"))
         # After numerical verification, render the exact published decimals.

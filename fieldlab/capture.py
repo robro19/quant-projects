@@ -83,7 +83,7 @@ def revenue(folder):
     return results
 
 
-def storage(folder):
+def storage(folder, stop="2026-12-18"):
     import xlrd
 
     def series(name, title):
@@ -100,7 +100,7 @@ def storage(folder):
 
     c = series("cushing.xls", "Cushing")
     usa = series("stocks.xls", "U.S.")
-    return [[d, c[d], usa[d]] for d in sorted(c) if d <= "2026-12-18"]
+    return [[d, c[d], usa[d]] for d in sorted(c) if d <= stop]
 
 
 if __name__ == "__main__":

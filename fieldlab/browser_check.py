@@ -40,7 +40,7 @@ def check(browser, width):
             page.locator("#play").click()
             page.wait_for_function("Number(document.querySelector('input').value)>0")
             page.locator("#play").click()
-            page.locator("input").press("End")
+            page.locator("#controls input").press("End")
         if i == 1:
             page.wait_for_function("document.querySelector('img').naturalWidth===380")
             page.get_by_text("Cutoff 150").click()
@@ -54,6 +54,21 @@ def check(browser, width):
         assert exported["results"]
         check = exported["results"]["transfer"]
         page.locator("#jump").click()
+        fresh = exported["results"]["challenge"]
+        assert page.locator("#transfer h2").inner_text() == fresh["title"]
+        assert page.locator("#trace polyline").count() == 2
+        assert fresh["series"][-1][0] in page.locator("#trace output").inner_text()
+        page.get_by_label("Plotted model").select_option("0")
+        page.get_by_label("Historical observation").press("Home")
+        assert fresh["series"][0][0] in page.locator("#trace output").inner_text()
+        assert fresh["models"][0] in page.locator("#trace output").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if len(fresh["by_year"]) > 1:
+            first = min(fresh["by_year"])
+            page.get_by_label("Score period").select_option(first)
+            assert page.locator("#trace output strong").inner_text().startswith(first)
+        page.locator("#experiments button").last.click()
+        assert page.locator("#trace").count() == 0
         period = page.get_by_label("Score period")
         reference = page.get_by_label("Reference model")
         assert page.locator("#annual rect").count() == len(check["by_year"])

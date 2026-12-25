@@ -1,8 +1,9 @@
 """Comparisons on extra targets and periods. Keep December forecasts immutable."""
 
+import argparse
 import csv
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -105,7 +106,7 @@ def sales(facts, rows):
     return sorted(result)
 
 
-def inventory(rows):
+def inventory(rows, upcoming=False):
     days, c, n = zip(*rows, strict=True)
     continuous(days, 7)
     c = np.array(c) / 1000
@@ -113,7 +114,9 @@ def inventory(rows):
     x = []
     y = []
     result = []
-    for t in range(53, len(c)):
+    if len(c) < 313 or not np.isfinite([c, n]).all() or min(c) <= 0 or min(n) <= 0:
+        raise ValueError("Expected six years of valid national and local levels")
+    for t in range(53, len(c) + int(upcoming)):
         lag = c[t - 1]
         drift = (lag - c[t - 5]) / 4
         f = [
@@ -127,6 +130,16 @@ def inventory(rows):
             np.cos(t * 2 * np.pi / 52.18),
             np.sin(t * 2 * np.pi / 52.18),
         ]
+        if t == len(c):
+            estimate = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
+            return {
+                "last_week": days[-1],
+                "target": str(date.fromisoformat(days[-1]) + timedelta(days=7)),
+                "last_level": lag,
+                "change": estimate,
+                "level": lag + estimate,
+                "drift": drift,
+            }
         change = c[t] - lag
         if days[t] >= "2015":
             pred = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
@@ -201,7 +214,28 @@ def markets(panel):
     return bands, port
 
 
-def build():
+def timeline(key, records):
+    if key == "paths":
+        groups = {}
+        for d, _, y, *values in records:
+            p = np.array(values).reshape(3, 2)
+            groups.setdefault(d, []).append((p[:, 0] <= y) & (y <= p[:, 1]))
+        return [
+            [d, 90, *np.round(100 * np.mean(rows, axis=0), 4)]
+            for d, rows in groups.items()
+        ]
+    if key == "clusters":
+        growth = 100 * np.cumprod(1 + np.array([r[3:] for r in records]) / 100, axis=0)
+        return [
+            [r[0], 100, *np.round(g, 4)] for r, g in zip(records, growth, strict=True)
+        ]
+    return [
+        [d + (" " + n if key == "factory" else ""), *np.round(values, 4)]
+        for d, n, *values in records
+    ]
+
+
+def build(folder=None):
     x = json.loads((ROOT / "data/challenge.json").read_text())
     with (ROOT / "data/validation/btc.csv").open() as f:
         old = [[r["date"], float(r["rv"]), float(r["dvol"])] for r in csv.DictReader(f)]
@@ -213,13 +247,47 @@ def build():
         "clusters": clusters,
         "btc": options(old + x["btc"]),
     }
+    if folder:
+        folder.mkdir(exist_ok=False)
     results = {}
     for k, records in studies.items():
         stats = summarize(k, records)
         stats["title"], stats["unit"], stats["models"], stats["note"] = META[k]
+        stats["series"] = timeline(k, records)
+        if k == "oil":
+            stats["nowcast"] = inventory(x["oil"], True)
+        if folder:
+            header = stats["models"]
+            if k == "paths":
+                header = [
+                    name + " " + side for name in header for side in ("low", "high")
+                ]
+            with (folder / (k + ".csv")).open("x", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    ["date", "symbol", "cash" if k == "clusters" else "actual", *header]
+                )
+                writer.writerows(records)
         results[k] = stats
     return results
 
 
 if __name__ == "__main__":
-    print(json.dumps(build(), allow_nan=False, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", type=Path)
+    parser.add_argument(
+        "--storage", type=Path, help="Folder containing cushing.xls and stocks.xls"
+    )
+    args = parser.parse_args()
+    if args.storage:
+        from capture import storage
+
+        print(
+            json.dumps(
+                inventory(storage(args.storage, stop=str(date.today())), True),
+                allow_nan=False,
+                indent=2,
+            )
+        )
+    else:
+        print(json.dumps(build(args.rows), allow_nan=False, indent=2))
