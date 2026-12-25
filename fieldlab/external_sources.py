@@ -36,9 +36,28 @@ NAMES = [
 ]
 
 
-UTILITIES = (
-    "SO NEE D AEP EXC SRE XEL PEG WEC ED ETR ES AEE CMS DTE PPL FE CNP NI LNT".split()
-)
+UTILITIES = [
+    "SO",
+    "NEE",
+    "D",
+    "AEP",
+    "EXC",
+    "SRE",
+    "XEL",
+    "PEG",
+    "WEC",
+    "ED",
+    "ETR",
+    "ES",
+    "AEE",
+    "CMS",
+    "DTE",
+    "PPL",
+    "FE",
+    "CNP",
+    "NI",
+    "LNT",
+]
 
 
 def filings(folder):

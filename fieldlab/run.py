@@ -144,6 +144,12 @@ def build(a):
             result["rows"] = [[row[0], row[1], *map(float, row[2:])] for row in reader]
             if len(result["rows"]) != result["n"]:
                 raise ValueError("Incomplete validation results")
+    external = json.loads(Path(__file__).with_name("external.json").read_text())
+    sensitivity = json.loads(
+        Path(__file__).with_name("heat_sensitivity.json").read_text()
+    )
+    for study, key in zip(external["factory"], ["eps", "gross_margin"], strict=True):
+        study["sensitivity"] = sensitivity[key]
     challenge = json.loads(Path(__file__).with_name("challenge.json").read_text())
     diagnostics = json.loads(Path(__file__).with_name("diagnostics.json").read_text())
     archive = json.loads(Path(__file__).with_name("forecasts.json").read_text())
@@ -190,6 +196,7 @@ def build(a):
         study["batch"] = archive[name]
         if name in scored:
             study["settlement"] = scored[name]
+        study["external"] = external[name]
         study["challenge"] = challenge[name]
         study["transfer"] = transfer[name]
         study["replications"] = {key: replications[key] for key in panels[name]}

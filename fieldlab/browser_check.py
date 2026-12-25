@@ -85,6 +85,18 @@ def check(browser, width):
                 assert page.locator("#transfer h2").inner_text() == study["title"]
                 assert study["line"] in page.locator("#trace").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        for study in exported["results"]["external"]:
+            page.locator("#experiments button").filter(has_text=study["title"]).click()
+            assert page.locator("#transfer h2").inner_text() == study["title"]
+            page.get_by_label("Historical observation").press("Home")
+            assert study["series"][0][0] in page.locator("#trace output").inner_text()
+            page.get_by_label("Score period").select_option(max(study["by_year"]))
+            if "thermal" in study:
+                assert page.locator("#trace .thermal b").count() == 3
+                assert "Faircrest" in page.locator("#trace").text_content()
+                page.locator("#trace details summary").click()
+                assert "30 days" in page.locator("#trace details").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.locator("#experiments button").last.click()
         assert page.locator("#trace").count() == 0
         period = page.get_by_label("Score period")

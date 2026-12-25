@@ -36,7 +36,11 @@ def select(folder):
 
 
 def read_pair(item, token):
-    trans = Transformer.from_crs(4326, item["properties"]["proj:epsg"], always_xy=True)
+    trans = Transformer.from_crs(
+        4326,
+        item["properties"].get("proj:epsg") or item["properties"]["proj:code"],
+        always_xy=True,
+    )
     result = []
     for lon, lat in SITES:
         xy = trans.transform(lon, lat)

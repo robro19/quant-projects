@@ -18,6 +18,8 @@ Open **Load actual results** to score the December batch from local SEC, FRED or
 
 ## Out-of-sample results
 
+[Ohio steel mills and four additional studies](OHIO.md) tests the contribution of heat at two Metallus sites, Gulf Coast inventories, 40 healthcare and utility stocks, and Gemini volatility. Open **Compare models** in the downloaded report. The Metallus chart includes per-quarter temperature differences and a timing check.
+
 [Gary Works](GARY.md) adds 62 satellite scenes and tests EPS and operating margin against matched regressions using steel prices. The data do not show a reliable gain from adding heat.
 
 [Five additional model comparisons](CHALLENGE.md) cover local Cushing inventories, steel sales, earlier industry returns and new Bitcoin observations. Use **Compare models** to switch studies, choose a year and inspect dated predictions.

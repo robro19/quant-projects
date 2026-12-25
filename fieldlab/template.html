@@ -936,6 +936,21 @@
       border-left: 4px solid;
       padding-left: 7px;
     }
+    #trace .thermal {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      margin: 16px 0 0;
+      padding-top: 14px;
+    }
+    #trace .thermal b {
+      display: block;
+      margin-top: 6px;
+      font: 600 18px var(--mono);
+    }
+    #trace .thermal small {display:block;line-height:1.5}
+    #trace .thermal p {grid-column:1/-1;margin:0;font-size:13px}
     #transfer .estimate {
       padding: 12px 14px;
       background: #eef6f4;
@@ -1884,6 +1899,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
+        ...(d.external || []),
         d.transfer,
       ].map((t) => {
         const b = document.createElement("button");
@@ -1918,6 +1934,22 @@
       <input type="range" aria-label="Historical observation" min="0" max="${t.series.length - 1}" value="${t.series.length - 1}"/>
       <output></output>`;
       $("#transfer").append(root);
+      const readings = document.createElement("div");
+      if (t.thermal) {
+        readings.className = "thermal";
+        readings.setAttribute("aria-label", "Satellite measurements");
+        root.append(readings);
+        const test = t.sensitivity;
+        const detail = document.createElement("details");
+        detail.style.marginTop = "14px";
+        detail.innerHTML = `<summary>Timing check · Heat improved ${test.wins} of ${test.count} reports</summary>
+          <p>Average reduction in absolute error (${t.unit.toLowerCase()}). A negative number means adding heat made the forecast worse.</p>
+          <p>${[14, 30].map(days => {
+            const sample = test[days + "_days"];
+            return "Exclude the final " + days + " days of imagery · " + sample.n + " reports · " + (sample.gain === null ? "No estimate" : sample.gain.toFixed(3));
+          }).join("<br>")}</p><small>Exploratory checks. Removing late images also changes which quarters qualify. These tests do not reconstruct publication dates.</small>`;
+        root.append(detail);
+      }
       const select = root.querySelector("select"),
         range = root.querySelector("input"),
         svg = root.querySelector("svg"),
@@ -1943,6 +1975,14 @@
         cursor.setAttribute("x1", x(j));
         cursor.setAttribute("x2", x(j));
         out.innerHTML = `<strong>${r[0]}</strong><span style="border-color:#155da0">${observed} ${fmt(r[1])}</span><span style="border-color:#b6501d">${t.models[k]} ${fmt(r[k + 2])}</span>`;
+        if (t.thermal) {
+          const quarter = t.thermal[r[0].slice(0, 10)];
+          const gain = Math.abs(r[1] - r[3]) - Math.abs(r[1] - r[4]);
+          const delta = v => (v > 0 ? "+" : "") + v.toFixed(2) + " °C";
+          readings.innerHTML = ["Faircrest", "Harrison", "Seasonal anomaly"]
+            .map((name, n) => `<div><small>${name}</small><b>${delta(n === 2 ? quarter.signal : quarter.sites[n])}</b></div>`)
+            .join("") + `<p>${quarter.scenes} paired scene${quarter.scenes === 1 ? "" : "s"} · Site temperatures relative to nearby ground. The anomaly uses ${quarter.years} prior matching quarter${quarter.years === 1 ? "" : "s"}.</p><p>Adding heat ${Math.abs(gain) < 0.0005 ? "left the error unchanged to three decimals" : (gain > 0 ? "reduced" : "increased") + " absolute error by " + Math.abs(gain).toFixed(3) + (t.unit === "USD per share" ? " USD per share" : " percentage points")}.</p>`;
+        }
         range.setAttribute("aria-valuetext", out.innerText);
       }
       function draw() {
