@@ -44,7 +44,7 @@ def fetch(url, a, b):
     return p.stdout
 
 
-def crop(url, xy):
+def crop(url, xy, width=31, height=89, offset=15):
     im = Image.open(io.BytesIO(fetch(url, 0, 16383)))
     tags = im.tag_v2
     w, h = tags[322], tags[323]
@@ -56,20 +56,20 @@ def crop(url, xy):
     ):
         raise ValueError("Unsupported TIFF")
     ox, oy = tags[33922][3:5]
-    x = int((xy[0] - ox) / 30) - 15
-    y = int((oy - xy[1]) / 30) - 15
-    if x < 0 or y < 0 or x + 31 > im.width or y + 89 > im.height:
+    x = int((xy[0] - ox) / 30) - offset
+    y = int((oy - xy[1]) / 30) - offset
+    if x < 0 or y < 0 or x + width > im.width or y + height > im.height:
         raise ValueError("Site outside raster")
-    out = np.empty((89, 31), dtype=np.uint16)
-    for j in range(y // h, (y + 88) // h + 1):
-        for i in range(x // w, (x + 30) // w + 1):
+    out = np.empty((height, width), dtype=np.uint16)
+    for j in range(y // h, (y + height - 1) // h + 1):
+        for i in range(x // w, (x + width - 1) // w + 1):
             k = j * ((im.width + w - 1) // w) + i
             a = tags[324][k]
             tile = np.frombuffer(
                 zlib.decompress(fetch(url, a, a + tags[325][k] - 1)), dtype="<u2"
             ).reshape(h, w)
-            l, r = max(x, i * w), min(x + 31, (i + 1) * w)
-            t, b = max(y, j * h), min(y + 89, (j + 1) * h)
+            l, r = max(x, i * w), min(x + width, (i + 1) * w)
+            t, b = max(y, j * h), min(y + height, (j + 1) * h)
             out[t - y : b - y, l - x : r - x] = tile[
                 t - j * h : b - j * h, l - i * w : r - i * w
             ]
