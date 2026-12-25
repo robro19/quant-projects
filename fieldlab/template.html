@@ -784,7 +784,9 @@
       max-width: 88ch;
     }
     #live label {
-      display: none;
+      display: flex;
+      gap: 10px;
+      align-items: center;
     }
     @media (max-width: 650px) {
       #live label {
@@ -950,6 +952,96 @@
         font-size: 12px;
       }
     }
+    #outcomes {
+      margin: 0 0 20px;
+    }
+    #outcomes summary {
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: #1457a0;
+    }
+    #outcomes[open] {
+      padding: 16px;
+      background: #f4f7f9;
+      border-left: 3px solid #1457a0;
+    }
+    #outcomes p {
+      font-size: 14px;
+      max-width: 90ch;
+    }
+    #outcomes .row {
+      flex-wrap: wrap;
+      justify-content: start;
+    }
+    #files {
+      width: min(100%, 360px);
+      max-width: 100%;
+      height: auto;
+      font: 14px system-ui;
+      appearance: auto;
+      background: none;
+    }
+    #files::file-selector-button {
+      font: 600 13px system-ui;
+      color: white;
+      background: #1457a0;
+      padding: 9px 12px;
+      border: none;
+      cursor: pointer;
+      margin-right: 12px;
+    }
+    #counts,
+    #message {
+      display: block;
+      font-size: 13px;
+      margin: 9px 0;
+      color: #244052;
+    }
+    #message {
+      font-weight: 600;
+    }
+    #live .review {
+      padding: 14px 16px;
+      border-left: 3px solid #09584c;
+      background: #f1f6f5;
+      margin: 14px 0;
+    }
+    #live .review p {
+      margin: 8px 0 0;
+    }
+    #live .chooser {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #live select {
+      font: inherit;
+      color: var(--ink);
+      border: 1px solid #b2c3ca;
+      background: white;
+      padding: 6px 9px;
+    }
+    #live .chooser label {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      font-size: 14px;
+    }
+    #live .chooser label[hidden] {
+      display: none;
+    }
+    #live .review .scale {
+      height: 5px;
+      max-width: 400px;
+      margin-top: 11px;
+      background: #d1dedc;
+    }
+    #live .review .scale div {
+      height: 100%;
+      background: #006557;
+    }
   </style>
   <main>
     <header>
@@ -972,6 +1064,29 @@
     <h1></h1>
     <p id="intro"></p>
     <details id="live"></details>
+    <details id="outcomes">
+      <summary>Load actual results</summary>
+      <p>
+        Choose SEC Company Facts JSON, FRED price CSVs (CBBTCUSD or
+        DCOILBRENTEU), or ticker files such as AMD.csv with timestamp and
+        adjusted_close columns. You can select several files together. Stock
+        prices update both equity studies.
+      </p>
+      <div class="row">
+        <input
+          type="file"
+          id="files"
+          multiple
+          aria-label="Source files"
+        /><button id="resetScores">Restore original results</button>
+      </div>
+      <output id="message" role="status"></output>
+      <div id="counts"></div>
+      <p>
+        Files stay in this tab. Reloading clears local changes. Export JSON
+        saves the selected study with its results.
+      </p>
+    </details>
     <section class="metrics"></section>
     <div id="desk">
       <article>
@@ -1030,7 +1145,7 @@
       fmt = (x) => x.toFixed(2),
       pct = (x) => fmt(x * 100) + "%";
     const colors = ["#1457a0", "#b6501d", "#647782"],
-      slider = $("input"),
+      slider = $("#controls input"),
       play = $("#play");
     const tabs = [
       "Factory heat",
@@ -1685,9 +1800,12 @@
             ? "Scored"
             : "Partial results";
       box.innerHTML = `<summary>Forecasts · ${f.issued}<span>${status} · ${n - pending}/${n} received</span></summary>
+        ${score?.source ? "<p>Imported from local files · Unverified</p>" : ""}
         <div class="head"><h2>${title}</h2><button type="button">Download CSV</button></div>
         <p>${notes[i]} Inputs through ${f.cutoff}.</p>
-        <label>Model <select aria-label="Forecast model">${f.models.map((m, j) => `<option value="${j}">${m}</option>`).join("")}</select></label>
+        <div class="chooser"><label>Model <select aria-label="Forecast model">${f.models.map((m, j) => `<option value="${j}">${m}</option>`).join("")}</select></label>
+        <label ${i === 3 || entries.length === 1 ? "hidden" : ""}>Ticker <select aria-label="Diagnostic ticker">${entries.map(([k]) => "<option>" + k + "</option>").join("")}</select></label></div>
+        <div class="review" aria-live="polite"></div>
         <div class="sheet" tabindex="0" role="region" aria-label="Forecast table">
         <table><thead><tr><th>Series</th>${f.models.map((m) => "<th>" + m + "</th>").join("")}<th>${i === 3 ? "Stock return" : "Actual"}</th></tr></thead>
         <tbody>${entries.map(([symbol, row]) => `<tr><td>${symbol}</td>${row.map((x) => "<td>" + display(x) + "</td>").join("")}<td>${actual[symbol] ? format(actual[symbol].actual) : "Pending"}</td></tr>`).join("")}</tbody></table></div>
@@ -1696,7 +1814,26 @@
         <p>${replay.start} to ${replay.end} · ${replay.n.toLocaleString("en-US")} observations. Lower is better.<br>${label(replay.scores)}${i === 2 || i === 3 ? "<br>Replay uses 30 industry portfolios. January forecasts cover 24 stocks." : ""}</p></footer>`;
       const choose = box.querySelector("select");
       choose.selectedIndex = i === 3 ? 1 : 2;
-      choose.onchange = () =>
+      const ticker = box.querySelector('[aria-label="Diagnostic ticker"]');
+      function diagnose() {
+        const k = choose.selectedIndex,
+          model = f.models[k],
+          symbol = ticker.value;
+        const review = box.querySelector(".review");
+        if (i === 3) {
+          const x = d.diagnostics[k];
+          review.innerHTML = `<strong>${model} · Top five holdings ${pct(x.top)}</strong><div class="scale"><div style="width:${x.top * 100}%"></div></div><p>Concentration is equivalent to ${x.effective.toFixed(1)} equal holdings. Applying these weights to ${x.tested} prior months, the worst month was ${x.month} (${pct(x.worst)} before costs). This stress test uses the December 25 weights.</p>`;
+          return;
+        }
+        const x = d.diagnostics[symbol];
+        const title =
+          i === 2 ? "90% return range" : "80% historical error range";
+        const range = i === 2 ? f.values[symbol][k] : x.range[k];
+        review.innerHTML = `<strong>${symbol} · ${model} · ${title}</strong><p>${i === 0 ? "USD per share · " : ""}${display(range)}. ${x.coverage ? "Historical coverage was " + pct(x.coverage[k]) + " across " + x.tested + " prior observations." : "Too little data to assess coverage."} ${i === 2 ? "Months are shared across stocks." : "Range uses " + x.history + " earlier errors. Future coverage can differ."}</p>`;
+      }
+      ticker.onchange = diagnose;
+      choose.onchange = () => {
+        diagnose();
         box
           .querySelectorAll("tr")
           .forEach((row) =>
@@ -1704,6 +1841,7 @@
               cell.classList.toggle("active", k === choose.selectedIndex + 1),
             ),
           );
+      };
       choose.onchange();
       box.querySelector("button").onclick = () => {
         const header = [
@@ -1743,7 +1881,11 @@
         comparison(d.transfer);
         return;
       }
-      const buttons = [d.challenge, d.transfer].map((t) => {
+      const buttons = [
+        d.challenge,
+        ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
+        d.transfer,
+      ].map((t) => {
         const b = document.createElement("button");
         b.textContent = t.title + " · " + t.start.slice(0, 4);
         b.onclick = () => {
@@ -1759,13 +1901,15 @@
     function trace(t, i) {
       const root = document.createElement("section");
       root.id = "trace";
-      const name = [
-        "Sales change (%)",
-        "Inventory change (million barrels)",
-        "Monthly coverage (%)",
-        "Growth of 100 after costs",
-        "Realized volatility (%)",
-      ][i];
+      const name =
+        t.line ||
+        [
+          "Sales change (%)",
+          "Inventory change (million barrels)",
+          "Monthly coverage (%)",
+          "Growth of 100 after costs",
+          "Realized volatility (%)",
+        ][i];
       const observed = ["Observed", "Observed", "Target", "Cash", "Observed"][
         i
       ];
@@ -1842,7 +1986,7 @@
       if (!t) return;
       const years = Object.keys(t.by_year);
       panel.innerHTML = `
-        <small>HISTORICAL TEST &nbsp; / &nbsp; ${t.start} to ${t.end}</small>
+        <small>HISTORICAL TEST &nbsp; / &nbsp; <span style="white-space:nowrap">${t.start} to ${t.end}</span></small>
         <h2>${t.title}</h2><p>${t.note}</p>
         ${t.nowcast ? `<p class="estimate"><strong>Estimate for ${t.nowcast.target} · ${t.nowcast.level.toFixed(3)} million barrels</strong><br>Last reported level ${t.nowcast.last_level.toFixed(3)} million on ${t.nowcast.last_week}. The estimate has no observed outcome in this snapshot.</p>` : ""}
         <div class="compare-grid">
@@ -2154,6 +2298,7 @@
       replicate(d);
       studies(d, i);
       forecast(i, d);
+      $("#outcomes").hidden = !d.batch;
       $("#save").onclick = () => {
         const a = document.createElement("a");
         a.download = "study-" + (i + 1) + ".json";
@@ -2212,5 +2357,6 @@
     };
     update();
     show(0);
+    /*OUTCOMES*/
   </script>
 </html>

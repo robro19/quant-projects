@@ -22,6 +22,15 @@ def check(browser, width):
         n = [7, 1, 24, 24, 1][i]
         assert page.locator("#live tbody tr").count() == n
         assert len(page.locator("#live footer strong").inner_text().split(" · ")[1]) > 5
+        assert (
+            "Historical coverage" in page.locator("#live .review").inner_text()
+            if i != 3
+            else "holdings" in page.locator("#live .review").inner_text()
+        )
+        if i in (0, 2):
+            sel = page.get_by_label("Diagnostic ticker")
+            sel.select_option(index=1)
+            assert sel.input_value() in page.locator("#live .review").inner_text()
         if width < 650:
             page.get_by_label("Forecast model").select_option("0")
             assert page.locator("#live th:visible").count() == 3
@@ -38,7 +47,9 @@ def check(browser, width):
         else:
             assert page.locator("#chart svg").count() == 1
             page.locator("#play").click()
-            page.wait_for_function("Number(document.querySelector('input').value)>0")
+            page.wait_for_function(
+                "Number(document.querySelector('#controls input').value)>0"
+            )
             page.locator("#play").click()
             page.locator("#controls input").press("End")
         if i == 1:
@@ -67,6 +78,13 @@ def check(browser, width):
             first = min(fresh["by_year"])
             page.get_by_label("Score period").select_option(first)
             assert page.locator("#trace output strong").inner_text().startswith(first)
+        if i == 0:
+            for j, key in enumerate(["eps", "margin"], 1):
+                page.locator("#experiments button").nth(j).click()
+                study = exported["results"]["gary"][key]
+                assert page.locator("#transfer h2").inner_text() == study["title"]
+                assert study["line"] in page.locator("#trace").inner_text()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.locator("#experiments button").last.click()
         assert page.locator("#trace").count() == 0
         period = page.get_by_label("Score period")

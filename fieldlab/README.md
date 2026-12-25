@@ -4,11 +4,17 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ![Desktop preview of the earnings analysis](preview.png)
 
+## Use your own outcome files
+
+Open **Load actual results** to score the December batch from local SEC, FRED or daily stock files. The report handles all five studies in your browser without Python. See [accepted formats and timing](FORECASTS.md#load-files-in-the-dashboard). Use **Forecasts** to compare models, check error ranges, review concentration and export data.
+
 ## Dated forecasts
 
 [December 25 forecast archive](FORECASTS.md) covers all five studies. Open **Forecasts** in each tab to inspect the three models and download CSV. Results stay pending until actual filings and price observations arrive. [Scoring instructions](FORECASTS.md#score-outcomes-when-available) explain how to generate a separate report.
 
 ## Out-of-sample results
+
+[Gary Works](GARY.md) adds 62 satellite scenes and tests EPS and operating margin against matched regressions using steel prices. The data do not show a reliable gain from adding heat.
 
 [Five additional model comparisons](CHALLENGE.md) cover local Cushing inventories, steel sales, earlier industry returns and new Bitcoin observations. Use **Compare models** to switch studies, choose a year and inspect dated predictions.
 

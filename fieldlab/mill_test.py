@@ -71,17 +71,39 @@ def run(data, margin):
 
 
 def assessment(data):
+    if len(set(r[0] for r in data["scenes"])) != len(data["scenes"]):
+        raise ValueError("Duplicate Landsat ID")
+    dates = [r[0] for r in data["reports"]]
+    if dates != sorted(set(dates)) or any(
+        d >= filed for d, filed, *_ in data["reports"]
+    ):
+        raise ValueError("Invalid SEC chronology")
     result = {}
     for key in ("eps", "margin"):
         records, n = run(data, key == "margin")
         summary = summarize("factory", records)
-        result[key] = {k: summary[k] for k in ("start", "end", "n", "scores", "ci")}
+        result[key] = {
+            k: summary[k]
+            for k in ("start", "end", "n", "scores", "ci", "periods", "by_year")
+        }
         if summary["periods"] < 12:
             result[key]["ci"] = None
-        result[key]["rows"] = records
+        result[key]["series"] = [[d, y, *preds] for d, _, y, *preds in records]
+        result[key]["models"] = ["Last report", "History + prices", "With heat"]
+        result[key]["title"] = "Gary Works · " + (
+            "EPS" if key == "eps" else "Operating margin"
+        )
+        result[key]["unit"] = "USD per share" if key == "eps" else "Percentage points"
+        result[key]["line"] = (
+            "Diluted earnings per share ($)" if key == "eps" else "Operating margin (%)"
+        )
     result["scenes"] = len(data["scenes"])
     result["clear"] = sum(min(p[0], c[0]) >= 426 for _, _, p, c in data["scenes"])
     result["quarters"] = n
+    for k in ("eps", "margin"):
+        result[k]["note"] = (
+            f"U.S. Steel · {result['clear']} clear Landsat scenes from {result['scenes']} candidates. Both regressions share filings and steel prices. Only the third model adds heat. Its incremental effect remains uncertain."
+        )
     return result
 
 

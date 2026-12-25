@@ -48,6 +48,13 @@ def main(browser):
         def run(*args):
             subprocess.run([sys.executable, *args], cwd=dest, check=True)
 
+        shutil.copy(root / "outcomes.js", dest)
+        with (dest / "mill.json").open("w") as f:
+            subprocess.run(
+                [sys.executable, "mill_test.py"], cwd=dest, stdout=f, check=True
+            )
+        equivalent(read(root / "mill.json"), read(dest / "mill.json"))
+        shutil.copy(root / "mill.json", dest)
         for script in ["validate.py", "replication.py", "early_oil.py"]:
             run(script)
         for group in ("results", "replications"):
@@ -66,6 +73,12 @@ def main(browser):
             )
         equivalent(read(root / "forecasts.json"), read(dest / "forecasts.json"))
         shutil.copy(root / "forecasts.json", dest)
+        with (dest / "diagnostics.json").open("w") as f:
+            subprocess.run(
+                [sys.executable, "diagnostics.py"], cwd=dest, stdout=f, check=True
+            )
+        equivalent(read(root / "diagnostics.json"), read(dest / "diagnostics.json"))
+        shutil.copy(root / "diagnostics.json", dest)
         with (dest / "challenge.json").open("w") as f:
             subprocess.run(
                 [sys.executable, "challenge.py"], cwd=dest, stdout=f, check=True
@@ -83,6 +96,7 @@ def main(browser):
         run("-m", "unittest", "-q")
         if browser:
             run("browser_check.py")
+            run("outcome_check.py")
         if (dest / "report.html").read_bytes() != (root / "report.html").read_bytes():
             print(
                 "Dashboard differs bytewise. Check dependency versions and generated HTML."

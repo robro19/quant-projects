@@ -145,6 +145,7 @@ def build(a):
             if len(result["rows"]) != result["n"]:
                 raise ValueError("Incomplete validation results")
     challenge = json.loads(Path(__file__).with_name("challenge.json").read_text())
+    diagnostics = json.loads(Path(__file__).with_name("diagnostics.json").read_text())
     archive = json.loads(Path(__file__).with_name("forecasts.json").read_text())
     scored = {}
     if a.outcomes:
@@ -181,6 +182,11 @@ def build(a):
             continue
         if name == "clusters" and (a.groups != 3 or a.fee != 10):
             continue
+        if name == "factory":
+            study["gary"] = json.loads(
+                Path(__file__).with_name("mill.json").read_text()
+            )
+        study["diagnostics"] = diagnostics[name]
         study["batch"] = archive[name]
         if name in scored:
             study["settlement"] = scored[name]
@@ -210,6 +216,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     payload = json.dumps(build(args), default=lambda x: x.tolist(), allow_nan=False)
     template = Path(__file__).with_name("template.html").read_text(encoding="utf8")
+    template = template.replace(
+        "/*OUTCOMES*/",
+        Path(__file__).with_name("outcomes.js").read_text(encoding="utf8"),
+    )
     if (
         args.out.suffix != ".html"
         or args.out.resolve() == Path(__file__).with_name("template.html").resolve()

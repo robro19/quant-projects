@@ -34,6 +34,27 @@ The weekly model fits a ridge regression on one, four and thirteen weeks of log 
 
 [freeze.py](freeze.py) uses the [source filenames](TRANSFER.md#data-and-timing) to extract the extension stored in [data/extension.json](data/extension.json). The issue also uses [monthly stock data](data/replication/panel.csv) and [the previous snapshot](data/transfer.json). To reproduce the forecasts from these frozen inputs, run `python forward.py` from fieldlab. It prints JSON without modifying the archive. For numerical verification and dashboard checks run `python check_release.py --browser`.
 
+## Load files in the dashboard
+
+Open the downloaded report in a modern browser and select **Load actual results**. Choose one or more files from the source list below. No API credentials or local server are needed. The browser accepts plain, unquoted comma-separated values with a header. Browser imports identify SEC JSON by CIK, FRED data by header and stocks by ticker filename. The Python scorer expects the filenames below.
+
+- The report processes files in memory. It never verifies that a file is authentic. Local data are labelled unverified. Reload or choose **Restore original results** to clear them.
+- Missing, incomplete and future outcomes remain pending. Conflicting prices or malformed files reject the whole import. Already accepted files remain in the tab. Limit each selection to 40 files of 16 MB or less apiece.
+- The same equity price files update both the range and allocation studies. Partial ranges show scores only for tickers with both prices. The portfolio requires all 24 returns. Export JSON saves the selected study including the imported results. CSV exports contain forecasts and actuals.
+- Use original company facts and close histories, not the report's forecast CSV. Computer dates affect eligibility. The browser uses the current UTC day. The Python command uses the local day.
+
+## Interpreting the new diagnostics
+
+These are post-issue calculations. The original [forecast values](forecasts.json) are unchanged. [diagnostics.py](diagnostics.py) computes them from the frozen inputs. The [saved diagnostics](diagnostics.json) include sample sizes.
+
+- **Factory.** For each issuer, start after six earlier filings. Compute absolute EPS residuals in dollars separately for each model. Before checking a historical range, use only disclosures filed before the forecast period ended.
+- **Brent and BTC.** For positive risk forecasts use absolute log ratios of actual to predicted volatility. Keep the two-Sunday horizon. An older error enters calibration only after its week ends. Historical comparisons use revised price data, without archived publication times.
+- **Range calculation.** Require at least ten earlier errors and use at most 104. Take the error at rank ceil(0.8 × (n + 1)) in ascending order. Add and subtract this error for earnings or multiply by its positive and negative exponential for volatility. The 80% target is descriptive. Successive observations are correlated. No future coverage is guaranteed.
+- **Stocks.** Check each stock's three original 90% ranges on 34 prior months with a full month between inputs and target. Months overlap across stocks. Past coverage is separate from the unsettled January observation.
+- **Portfolio.** The top-five share, effective number of holdings and worst prior month show how the issued weights behave when applied to 59 earlier monthly returns. The effective number of holdings equals 1 / sum(weight²). This stress test uses weights estimated from some of the same data and excludes costs. It is not an investable historical track record.
+
+[Browser parity tests](outcome_check.py) check the scoring logic against Python with a controlled clock and artificial test fixtures. None of those fixtures are included in published results.
+
 ## Score outcomes when available
 
 Create a local directory for outcomes. Each source is optional. Supply original filenames as follows.

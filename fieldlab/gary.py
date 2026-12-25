@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import subprocess
 import sys
 import zlib
@@ -14,9 +15,18 @@ from pyproj import Transformer
 
 
 def fetch(url, a, b):
+    if (
+        not url.startswith(
+            "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/"
+        )
+        or b < a
+        or b - a > 1048576
+    ):
+        raise ValueError("Unexpected Landsat range")
     p = subprocess.run(
         [
             "curl",
+            "--globoff",
             "--fail",
             "--silent",
             "--retry",
@@ -84,7 +94,7 @@ def select(features):
     eligible = [
         f
         for f in features
-        if f["id"].startswith(("LC08_L2SP", "LC09_L2SP"))
+        if re.fullmatch(r"LC0[89]_L2SP_[0-9]{6}_[0-9]{8}_02_T1", f["id"])
         and f["id"].endswith("T1")
         and f["properties"]["eo:cloud_cover"] < 35
     ]
@@ -120,3 +130,7 @@ if __name__ == "__main__":
     print(len(items), flush=True)
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(work, items))
+    if any(not (root / (item["id"] + ".json")).exists() for item in items):
+        raise SystemExit(
+            "Incomplete harvest. Refresh credentials if expired and retry missing scenes."
+        )
