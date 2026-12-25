@@ -144,6 +144,7 @@ def build(a):
             result["rows"] = [[row[0], row[1], *map(float, row[2:])] for row in reader]
             if len(result["rows"]) != result["n"]:
                 raise ValueError("Incomplete validation results")
+    transfer = json.loads(Path(__file__).with_name("transfer.json").read_text())
     for name, keys in {
         "factory": ["heat"],
         "oil": ["oil", "weekly", "oil_size"],
@@ -166,6 +167,7 @@ def build(a):
             continue
         if name == "clusters" and (a.groups != 3 or a.fee != 10):
             continue
+        study["transfer"] = transfer[name]
         study["replications"] = {key: replications[key] for key in panels[name]}
         study["audit"] = {key: audit[key] for key in keys}
     return data

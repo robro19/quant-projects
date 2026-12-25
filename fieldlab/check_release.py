@@ -60,6 +60,13 @@ def main(browser):
                 raise ValueError("Result file inventory changed")
             for name in expected:
                 equivalent(read(root / group / name), read(dest / group / name))
+        run("transfer.py")
+        equivalent(read(root / "transfer.json"), read(dest / "transfer.json"))
+        # After numerical verification, render the exact published decimals.
+        # BLAS implementations can differ in the least significant digits.
+        for group in ("results", "replications"):
+            shutil.copytree(root / group, dest / group, dirs_exist_ok=True)
+        shutil.copy(root / "transfer.json", dest)
         run("run.py")
         run("-m", "unittest", "-q")
         if browser:

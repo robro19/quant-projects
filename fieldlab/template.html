@@ -661,6 +661,103 @@
         padding: 6px 2px;
       }
     }
+    #jump {
+      float: right;
+      margin-top: 16px;
+      color: var(--accent);
+      font-size: 13px;
+    }
+    #transfer {
+      border-top: 2px solid var(--ink);
+      padding: 20px 0 8px;
+      margin: 32px 0;
+      scroll-margin: 20px;
+    }
+    #transfer h2 {
+      font-size: 24px;
+      margin: 4px 0;
+    }
+    #transfer small {
+      font: 12px var(--mono);
+      color: var(--sub);
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 5%;
+      margin: 18px 0;
+    }
+    #transfer select {
+      background: white;
+      color: var(--ink);
+      font: inherit;
+      border: 1px solid #92a6b6;
+      padding: 6px;
+    }
+    #transfer p {
+      max-width: 70ch;
+      margin: 9px 0;
+    }
+    .period-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .score-row {
+      display: grid;
+      grid-template-columns: minmax(90px, 1fr) 1fr 55px;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .score-row b {
+      text-align: right;
+      font: 600 14px var(--mono);
+    }
+    .score-row span {
+      background: #e8eef2;
+    }
+    .score-row i {
+      display: block;
+      height: 10px;
+      background: #71879b;
+    }
+    .score-row:last-child i {
+      background: #006557;
+    }
+    #verdict {
+      font-weight: 600;
+    }
+    #transfer .foot {
+      font-size: 13px;
+      color: var(--sub);
+    }
+    #annual {
+      display: block;
+      width: 100%;
+      height: 86px;
+      margin: 16px 0 0;
+    }
+    #annual text {
+      font: 12px var(--mono);
+      fill: var(--sub);
+    }
+    @media (max-width: 760px) {
+      .compare-grid {
+        display: block;
+      }
+      .compare-grid > div + div {
+        margin-top: 20px;
+      }
+      #jump {
+        float: none;
+        display: block;
+        margin-top: 12px;
+      }
+    }
   </style>
   <main>
     <header>
@@ -678,6 +775,7 @@
       ><button id="save">Export JSON ↓</button>
     </header>
     <nav aria-label="Studies"></nav>
+    <a href="#transfer" id="jump">Compare models ↓</a>
     <span class="tag" id="source"></span>
     <h1></h1>
     <p id="intro"></p>
@@ -700,6 +798,7 @@
       <div id="detail"></div>
     </div>
     <p id="note"></p>
+    <section id="transfer" tabindex="-1"></section>
     <div id="replication"></div>
     <section id="validation"></section>
     <aside hidden>
@@ -1346,6 +1445,91 @@
       };
       draw();
     }
+    function comparison(t) {
+      const panel = $("#transfer");
+      panel.hidden = $("#jump").hidden = !t;
+      panel.replaceChildren();
+      if (!t) return;
+      const years = Object.keys(t.by_year);
+      panel.innerHTML = `
+        <small>HISTORICAL TEST &nbsp; / &nbsp; ${t.start} to ${t.end}</small>
+        <h2>${t.title}</h2><p>${t.note}</p>
+        <div class="compare-grid">
+          <div>
+            <div class="period-label"><small>${t.unit} · Lower is better</small>
+              <select aria-label="Score period"><option value="">Full period</option>
+              ${years.map((y) => "<option>" + y + "</option>").join("")}</select>
+            </div>
+            <div id="period-scores" aria-live="polite"></div>
+            <p class="foot">${t.n.toLocaleString("en-US")} observations across ${t.periods} periods.${t.coverage ? " Full-period coverage in model order was " + t.coverage.map(pct).join(", ") + "." : ""}</p>
+          </div>
+          <div>
+            <div class="period-label"><strong>${t.models[2]} vs</strong>
+              <select aria-label="Reference model"><option value="0">${t.models[0]}</option>
+              <option value="1" selected>${t.models[1]}</option></select>
+            </div>
+            <svg id="annual" role="img" viewBox="0 0 400 88"></svg>
+            <p id="verdict" aria-live="polite"></p><p class="foot" id="confidence"></p>
+          </div>
+        </div>`;
+      const [period, reference] = panel.querySelectorAll("select");
+      function refresh() {
+        const values = t.by_year[period.value] || t.scores;
+        $("#period-scores").innerHTML = values
+          .map(
+            (v, j) =>
+              `<div class="score-row">${t.models[j]}<span><i style="width:${(100 * v) / Math.max(...values)}%"></i></span><b>${fmt(v)}</b></div>`,
+          )
+          .join("");
+        const k = Number(reference.value);
+        const gaps = years.map((y) => t.by_year[y][k] - t.by_year[y][2]);
+        const step = 400 / gaps.length;
+        const peak = Math.max(...gaps.map(Math.abs), 1e-9);
+        const wins = gaps.filter((v) => v > 0).length;
+        const svg = $("#annual");
+        svg.setAttribute(
+          "aria-label",
+          years
+            .map((y, j) => y + " score reduction " + fmt(gaps[j]))
+            .join(", "),
+        );
+        svg.innerHTML =
+          '<path d="M0 34H400" stroke="#8398a8"/>' +
+          gaps
+            .map((v, j) => {
+              const height = (32 * Math.abs(v)) / peak;
+              return `<rect x="${j * step + 1}" y="${v > 0 ? 34 - height : 34}" width="${step - 2}" height="${height}" fill="${v > 0 ? "#006557" : "#ad4e2b"}" opacity="${!period.value || period.value === years[j] ? 1 : 0.3}"><title>${years[j]} · ${fmt(v)}</title></rect>`;
+            })
+            .join("") +
+          `<text y="83">${years[0]}</text><text x="200" text-anchor="middle" y="83">Above zero = lower score</text><text x="400" text-anchor="end" y="83">${years.at(-1)}</text>`;
+        const delta = values[k] - values[2],
+          [lo, hi] = t.ci[k];
+        $("#verdict").textContent =
+          (period.value || "Full period") +
+          " · " +
+          fmt(Math.abs(delta)) +
+          (delta >= 0 ? " lower" : " higher") +
+          " score. Lower in " +
+          wins +
+          " of " +
+          years.length +
+          " years.";
+        $("#confidence").textContent =
+          "Full-period reduction, 95% block interval [" +
+          lo.toFixed(3) +
+          ", " +
+          hi.toFixed(3) +
+          "]. " +
+          (lo > 0
+            ? "The interval supports a lower score."
+            : hi < 0
+              ? "The reference performed better."
+              : "The difference remains uncertain.");
+      }
+      period.onchange = reference.onchange = refresh;
+      refresh();
+    }
+
     function show(i) {
       stop();
       active = i;
@@ -1573,6 +1757,7 @@
       companion(i, d, detail);
       validation(i, d);
       replicate(d);
+      comparison(d.transfer);
       $("#save").onclick = () => {
         const a = document.createElement("a");
         a.download = "study-" + (i + 1) + ".json";

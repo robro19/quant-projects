@@ -6,6 +6,9 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ## Out-of-sample results
 
+[Five new historical comparisons](TRANSFER.md) include 10,336 scored rows. Open **Compare models** in any study to switch years and benchmarks. The new tests use other markets and companies. Each study explains the limits of the comparison.
+
+
 [Seven additional stress tests](REPLICATION.md) cover three steel producers, 24 new stocks, two earlier oil periods and Bitcoin in 2022. Each tab includes dated results and comparisons against two benchmarks. [Replay the stock tests from adjusted daily CSVs](REPLICATION.md#daily-csv-replay).
 
 [Read the nine forward tests](VALIDATION.md) or open the validation section of each tab. The original examples below cover older windows. Each tab now has a dated comparison of models on later observations, including the ones that lost to simpler benchmarks.
@@ -35,6 +38,7 @@ python -m pip install -r requirements.txt
 python validate.py
 python replication.py
 python early_oil.py
+python transfer.py
 python -m unittest -v
 python run.py --out local.html
 python run.py --spot 150 --drift 0.05 --vol 0.35 --days 126 --count 100000 --seed 42 --out stress.html

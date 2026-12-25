@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 from playwright.sync_api import sync_playwright
 
 
@@ -36,6 +37,19 @@ def check(browser, width):
             page.locator("#save").click()
         exported = json.loads(download.value.path().read_text())
         assert exported["results"]
+        check = exported["results"]["transfer"]
+        page.locator("#jump").click()
+        period = page.get_by_label("Score period")
+        reference = page.get_by_label("Reference model")
+        assert page.locator("#annual rect").count() == len(check["by_year"])
+        for year, scores in check["by_year"].items():
+            period.select_option(year)
+            display = page.locator("#period-scores b").all_text_contents()
+            assert np.allclose(list(map(float, display)), scores, atol=0.00501)
+        reference.select_option("0")
+        assert "95%" in page.locator("#confidence").inner_text()
+        period.select_option("")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         repeats = exported["results"]["replications"]
         assert len(repeats) == [1, 3, 1, 1, 1][i]
         for n, repeat in enumerate(repeats.values()):

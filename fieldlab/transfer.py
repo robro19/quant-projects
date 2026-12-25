@@ -1,5 +1,7 @@
 """Fixed transfer tests. Fit only with observations available before each target."""
 
+import argparse
+import csv
 import json
 from datetime import date
 from pathlib import Path
@@ -143,10 +145,16 @@ def summarize(key, rows):
     count = len(groups)
     block = 8 if key in ("oil", "btc") else 3
     rng = np.random.default_rng(917)
+    # Precompute each period's contribution so repeated firms stay together.
+    totals = np.array([errors[g].sum(axis=0) for g in groups])
+    sizes = np.array([len(g) for g in groups])
     deltas = []
     for starts in rng.integers(count, size=(2000, (count + block - 1) // block)):
         idx = ((starts[:, None] + np.arange(block)) % count).flatten()[:count]
-        s = score(errors[np.concatenate([groups[j] for j in idx])])
+        if key == "clusters":
+            s = score(errors[idx])
+        else:
+            s = totals[idx].sum(axis=0) / sizes[idx].sum()
         deltas.append(s[:2] - s[2])
     result = {
         "title": title,
@@ -168,7 +176,23 @@ def summarize(key, rows):
     return result
 
 
-def build():
+def export_rows(folder, studies):
+    folder.mkdir(parents=True, exist_ok=False)
+    for key, rows in studies.items():
+        names = LABELS[key][2]
+        if key == "paths":
+            names = [
+                model + " " + bound for model in names for bound in ["low", "high"]
+            ]
+        with (folder / (key + ".csv")).open("x", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                ["date", "symbol", "cash" if key == "clusters" else "actual", *names]
+            )
+            writer.writerows(rows)
+
+
+def build(folder=None):
     raw = json.loads((BASE / "data/transfer.json").read_text())
     paths, port = equities(raw["industries"])
     studies = {
@@ -178,10 +202,21 @@ def build():
         "clusters": port,
         "btc": risk(raw["bitcoin"], "2017", 0),
     }
+    if folder is not None:
+        export_rows(folder, studies)
     return {k: summarize(k, v) for k, v in studies.items()}
 
 
 if __name__ == "__main__":
-    (BASE / "transfer.json").write_text(
-        json.dumps(build(), allow_nan=False, indent=2) + "\n"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--rows",
+        type=Path,
+        help="Export forecasts to a new directory without editing the dashboard",
     )
+    args = parser.parse_args()
+    results = build(args.rows)
+    if args.rows is None:
+        (BASE / "transfer.json").write_text(
+            json.dumps(results, allow_nan=False, indent=2) + "\n"
+        )
