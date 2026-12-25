@@ -150,6 +150,20 @@ def build(a):
     )
     for study, key in zip(external["factory"], ["eps", "gross_margin"], strict=True):
         study["sensitivity"] = sensitivity[key]
+    field = json.loads(Path(__file__).with_name("field.json").read_text())
+    granite = field.pop("factory")
+    granite["title"] = "Granite City activity"
+    granite["start"] = granite["series"][0]["day"]
+    grids = {
+        d: (name, values)
+        for name, d, _, values in json.loads(
+            (Path(__file__).parent / "data/granite.json").read_text()
+        )
+    }
+    for record in granite["series"]:
+        record["id"], record["grid"] = grids[record["day"]]
+    for key, studies in field.items():
+        external[key].extend(studies)
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
     for key, studies in lead.items():
         external[key].extend(studies)
@@ -192,6 +206,7 @@ def build(a):
         if name == "clusters" and (a.groups != 3 or a.fee != 10):
             continue
         if name == "factory":
+            study["granite"] = granite
             study["gary"] = json.loads(
                 Path(__file__).with_name("mill.json").read_text()
             )

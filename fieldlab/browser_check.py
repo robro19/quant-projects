@@ -85,6 +85,19 @@ def check(browser, width):
                 assert page.locator("#transfer h2").inner_text() == study["title"]
                 assert study["line"] in page.locator("#trace").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if i == 0:
+            gc = exported["results"]["granite"]
+            page.locator("#experiments button").filter(has_text="Granite City").click()
+            assert page.locator("#sceneDay").inner_text() == gc["series"][-1]["day"]
+            page.get_by_label("Scene date").press("Home")
+            assert page.locator("#sceneDay").inner_text() == gc["series"][0]["day"]
+            page.locator("#cells").uncheck()
+            page.get_by_label("Later image").click()
+            assert page.locator("#sceneDay").inner_text() == gc["series"][1]["day"]
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            with page.expect_download() as file:
+                page.click("#millExport")
+            assert json.loads(file.value.path().read_text()) == gc
         for study in exported["results"]["external"]:
             page.locator("#experiments button").filter(has_text=study["title"]).click()
             assert page.locator("#transfer h2").inner_text() == study["title"]

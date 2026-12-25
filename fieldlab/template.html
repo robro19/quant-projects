@@ -870,6 +870,21 @@
         margin-top: 6px;
       }
     }
+    .millGrid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+    .millScene {margin:0;padding:15px;background:#f1f4f5;min-width:0}
+    .millScene canvas {width:100%;display:block;cursor:crosshair;margin:12px 0}
+    .tempRamp {height:7px;margin-bottom:5px;background:linear-gradient(90deg,#124e7f,#f9f6e8 40%,#b42e0e)}
+    .millHead,.sceneMove {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+    .sceneMove {margin-top:18px;flex-wrap:nowrap}
+    .sceneMove input {width:100%;min-width:0;accent-color:#135e63}
+    .millScene input[type=checkbox] {width:auto;margin:0;accent-color:#135e63}
+    #pixelInfo {font:12px var(--mono);overflow-wrap:anywhere;margin:10px 0 0}
+    #millProb {font:54px Georgia,serif;letter-spacing:-2px;color:#135e63}
+    .millDetail table {width:100%;min-width:0;font:13px var(--mono)}
+    .millDetail td,.millDetail th {white-space:normal;padding:10px 4px}
+    .millDetail td:first-child {font:14px sans-serif;text-align:left}
+    .millDetail tbody tr:last-child {background:#e9f4f0}
+    @media(max-width:820px){.millGrid{grid-template-columns:minmax(0,1fr);gap:22px}.millDetail td,.millDetail th{font-size:11px;padding:8px 2px}.millDetail td:first-child{font-size:12px}}
     #experiments {
       border-top: 2px solid var(--ink);
       margin: 32px 0 0;
@@ -1888,6 +1903,72 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       };
     }
+    function showMill(t) {
+      const panel = $("#transfer");
+      panel.hidden = false;
+      panel.innerHTML = `
+        <small>PLANT ACTIVITY / GRANITE CITY, ILLINOIS</small>
+        <h2>Was the mill making steel?</h2>
+        <p>Estimate the documented operating phase from a single Landsat scene. The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
+        <div class="millGrid">
+          <section class="millScene">
+            <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark learned cells</label></div>
+            <canvas width="630" height="630" role="img" aria-label="North-up grid of temperature relative to nearby ground"></canvas>
+            <div class="tempRamp"></div><div class="millHead"><small>−8 °C</small><small>Local median</small><small>+12 °C</small></div>
+            <div class="sceneMove"><button aria-label="Earlier image">←</button><input type="range" aria-label="Scene date" min="0" max="${t.n-1}"/><button aria-label="Later image">→</button></div>
+            <p id="pixelInfo" aria-live="polite"></p>
+          </section>
+          <section class="millDetail">
+            <small>Probability of an active phase</small>
+            <div id="millProb"></div><p id="phase"></p>
+            <table><thead><tr><th>Model</th><th>Scene</th><th>Brier</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
+            <p>Each square covers 150 m × 150 m. The outline marks nine locations selected on training data. Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
+            <p>${t.train} training months through 2019 · ${t.n} later test months · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
+            <p>Lower Brier scores mean smaller probability errors. Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
+            <button id="millExport">Export observations ↓</button>
+          </section>
+        </div>`;
+      const canvas=panel.querySelector("canvas"), ctx=canvas.getContext("2d");
+      const slider=panel.querySelector("input[type=range]"), buttons=panel.querySelectorAll(".sceneMove button");
+      const pct=x=>(x*100).toFixed(1)+"%";
+      const info=$("#pixelInfo");
+      slider.value=t.n-1;
+      function show(){
+        const j=+slider.value, r=t.series[j];
+        buttons[0].disabled=j===0; buttons[1].disabled=j===t.n-1;
+        $("#sceneDay").textContent=r.day;
+        slider.setAttribute("aria-valuetext",r.day);
+        $("#millProb").textContent=pct(r.p[2]);
+        $("#phase").textContent="Documented phase · "+(r.active?"Making steel":"Steelmaking idle")+" / "+((r.p[2]>=.5)===!!r.active?"Matched":"Missed");
+        $("#millRows").innerHTML=t.models.map((m,k)=>`<tr><td>${m}</td><td>${pct(r.p[k])}</td><td>${t.scores[k].toFixed(3)}</td><td>${pct(t.balanced[k])}</td></tr>`).join("");
+        info.textContent=r.id+" · "+r.grid.filter(v=>v!==null).length+" of 441 cells";
+        canvas.setAttribute("aria-label",r.day+" surface temperature differences. Model estimate "+pct(r.p[2]));
+        r.grid.forEach((v,k)=>{
+          const x=30*(k%21),y=30*Math.floor(k/21), u=Math.min(1,Math.abs(v)/(v<0?8:12));
+          const a=[249,246,232],b=v<0?[18,78,127]:[180,46,14];
+          ctx.fillStyle=v===null?"#989fa5":"rgb("+a.map((c,i)=>Math.round(c*(1-u)+b[i]*u)).join(",")+")";
+          ctx.fillRect(x,y,30,30);
+          if($("#cells").checked&&t.selected.includes(k)){
+            ctx.strokeStyle="#071c26";ctx.lineWidth=4;ctx.strokeRect(x+2,y+2,26,26);
+            ctx.strokeStyle="white";ctx.lineWidth=1;ctx.strokeRect(x+5,y+5,20,20);
+          }
+        });
+      }
+      canvas.onpointermove=e=>{
+        const r=canvas.getBoundingClientRect();
+        const i=Math.floor((e.clientX-r.left)*21/r.width),j=Math.floor((e.clientY-r.top)*21/r.height);
+        const k=i+j*21,v=t.series[+slider.value].grid[k];
+        info.textContent="Row "+(j+1)+" · Column "+(i+1)+" · "+(v==null?"Masked":(v>0?"+":"")+v.toFixed(2)+" °C")+(t.selected.includes(k)?" · Learned cell":"");
+      };
+      slider.oninput=show; $("#cells").onchange=show;
+      buttons.forEach((b,k)=>b.onclick=()=>{slider.value=+slider.value+(k?1:-1);show();});
+      $("#millExport").onclick=()=>{
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));
+        a.download="granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      };
+      show();
+    }
     function studies(d, i) {
       const menu = $("#experiments");
       menu.replaceChildren();
@@ -1899,6 +1980,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
+        ...(d.granite ? [d.granite] : []),
         ...(d.external || []),
         d.transfer,
       ].map((t) => {
@@ -1906,6 +1988,7 @@
         b.textContent = t.title + " · " + t.start.slice(0, 4);
         b.onclick = () => {
           buttons.forEach((x) => x.setAttribute("aria-pressed", x === b));
+          if (t.selected) return showMill(t);
           comparison(t);
           if (t.series) trace(t, i);
         };

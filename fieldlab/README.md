@@ -1,5 +1,9 @@
 # Field Lab
 
+**[Granite City thermal map and seven financial comparisons](GRANITE.md)** · Download [report.html](report.html) and open **Factory heat → Compare models → Granite City activity**. The classifier matched 48 of 57 later monthly operating labels at one site. The [separate earnings study](OHIO.md) measures financial forecast error.
+
+![Granite City monthly thermal inspector](granite.png)
+
 **[Download the forecast desk](desk.html)** to generate new estimates for all five studies. Open the downloaded HTML file locally, import a CSV or replay a past forecast before revealing the outcome. [Instructions, results and limitations](DESK.md)
 
 [New early forecasts and sector limits](LEAD.md) includes a December 25 Metallus forecast awaiting an annual filing. In the desk, choose **Allocation → Data files → Load 40 stocks** to compare volatility, concentration and trading costs across five sectors.
