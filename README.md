@@ -1,5 +1,11 @@
 # Quant Projects
 
+## Interactive research studies
+
+[Field Lab](fieldlab/) adds five studies covering factory heat, floating-roof oil storage, 100,000 stock paths, equity clustering and Bitcoin options. Download the repository and open [fieldlab/report.html](fieldlab/report.html) locally for the offline dashboard. The [research notes](fieldlab/README.md) distinguish historical inputs from simulations and explain how to run your own data.
+
+## Original Python tools
+
 Four runnable Python projects inspired by [YeahFinance's quant roadmap](https://www.instagram.com/reel/DgHymlQIJdX/). Python 3.10+ is sufficient. No external packages or API keys are required.
 
 | Project | Run | What it does |

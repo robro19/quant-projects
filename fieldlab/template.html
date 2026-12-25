@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field Lab | Quant Projects</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#112e31;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1110px;margin:auto;padding:4vh 4vw}header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #aebeb7;padding-bottom:16px}header strong{font-size:21px;letter-spacing:-1px}
+small,output,.tag,footer{font:12px/1.6 monospace;letter-spacing:.04em}small,.tag{text-transform:uppercase}
+.tag{color:#186651;background:#dceee4;padding:6px 11px;border-radius:4px}
+button,a{font:inherit;color:inherit;cursor:pointer}button{border:1px solid #bbc8bf;background:transparent;border-radius:6px;padding:9px 14px}
+button:hover{background:#e0e8df}button[aria-pressed=true],#play{background:#12393a;color:white}
+nav{justify-content:start;margin:24px 0 36px}h1{font:normal clamp(32px,5vw,55px)/1.12 Georgia;letter-spacing:-.04em;margin:12px 0}
+p{max-width:78ch;color:#445d5a;margin:12px 0 22px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin:25px 0}
+.metrics div{padding:12px 0;border-top:2px solid #abbbb1}b{display:block;font-size:clamp(21px,3vw,32px);font-weight:550;font-variant-numeric:tabular-nums}
+article{background:white;padding:20px;border-radius:12px;border:1px solid #d7ded9}
+svg{width:100%;display:block;min-width:520px}#chart{overflow:auto}#legend{display:flex;flex-wrap:wrap;gap:15px;font-size:14px}
+input{width:100%;accent-color:#087866}output{font-size:14px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;text-align:center;font:13px monospace;margin:15px 0}td,th{padding:10px 5px}
+footer{border-top:1px solid #b8c8c0;padding-top:18px;margin-top:26px}a{color:#086655}
+@media(max-width:600px){nav{gap:6px;margin:15px 0}button{padding:7px;font-size:14px}article{padding:12px}}
+</style>
+<main>
+<header><strong>◩ &nbsp; Field Lab</strong><small>Quant Projects &nbsp; / &nbsp; Research desk</small></header>
+<nav aria-label="Studies"></nav>
+<span class="tag" id="source"></span><h1></h1><p id="intro"></p>
+<section class="metrics"></section>
+<article><div id="legend"></div><div id="chart"></div>
+<div id="controls"><input type="range" aria-label="Observation" min="0" value="0"><div class="row"><output aria-live="polite"></output><button id="play">Replay</button></div></div>
+</article>
+<p id="note"></p>
+<aside hidden><h3>Historical checkpoints · August 2024</h3>
+<div class="row"><button id="next">Next checkpoint →</button><output id="skew"></output></div>
+<progress max="20" value="12" style="width:100%;accent-color:#c5552b"></progress>
+<p>BTC weekly put premium reached 12 volatility points before Monday’s selloff, peaked at 17 on Monday and eased to about 7–8 by the August 7 report. These three published skew observations measure put demand relative to calls. The chart above tracks a different quantity, at-the-money implied volatility.</p>
+<a href="https://insights.deribit.com/industry/crypto-rocked-by-volatility-surge/">Read the Deribit market commentary ↗</a></aside>
+<footer>Local report · No orders or live feeds <button id="save">Export study JSON ↓</button></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=q=>document.querySelector(q), fmt=x=>x.toFixed(2), pct=x=>fmt(x*100)+'%';
+const colors=['#087766','#cf5c25','#495ca6'], slider=$('input'), play=$('#play');
+const tabs=['Factory heat','Oil storage','Stock paths','Equity clusters','BTC options'];
+let active,timer;
+function stop(){clearInterval(timer);play.textContent='Replay'}
+function metrics(items){
+ $('.metrics').replaceChildren();
+ for(const [label,value] of items){
+  const box=document.createElement('div');
+  box.innerHTML='<small>'+label+'</small><b>'+value+'</b>';
+  $('.metrics').append(box);
+ }
+}
+function chart(labels,series,names,unit='',tracks=[]){
+ const n=labels.length;
+ let lo=Infinity,hi=-Infinity;
+ for(const row of [...series,...tracks])for(const v of row){lo=Math.min(v,lo);hi=Math.max(v,hi)}
+ const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+ const x=i=>80+790*i/Math.max(1,n-1), y=v=>285-255*(v-lo)/(hi-lo);
+ const points=(row,end)=>row.slice(0,end+1).map((v,i)=>x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
+ $('#legend').innerHTML=names.map((s,i)=>'<strong style="color:'+colors[i]+'">● '+s+'</strong>').join('');
+ slider.max=n-1;slider.value=n-1;
+ function draw(){
+  const at=+slider.value, end=active===4?at:n-1;
+  let svg='<svg viewBox="0 0 900 330" role="img" aria-label="Study series" font-family="monospace" font-size="14" fill="#526963">';
+  for(let i=0;i<5;i++){
+   const v=lo+(hi-lo)*i/4;
+   svg+='<path d="M80 '+y(v)+'h790" stroke="#dce4df"/><text x="72" y="'+(y(v)+5)+'" text-anchor="end">'+fmt(v)+'</text>';
+  }
+  for(let i of new Set([0,Math.floor((n-1)/2),n-1]))
+   svg+='<text x="'+x(i)+'" y="312" text-anchor="middle">'+(active===2?labels[i]:i+1)+'</text>';
+  for(const row of tracks)svg+='<polyline fill="none" stroke="#c1ccc8" stroke-width="1.2" points="'+points(row,end)+'"/>';
+  svg+='<path d="M'+x(at)+' 23v265" stroke="#748e83" stroke-dasharray="5 4"/>';
+  series.forEach((row,k)=>{
+   svg+='<polyline stroke="'+colors[k]+'" stroke-width="2.6" fill="none" points="'+points(row,end)+'"/><circle r="5" cx="'+x(at)+'" cy="'+y(row[at])+'" fill="'+colors[k]+'"/>';
+  });
+  $('#chart').innerHTML=svg+'</svg>';
+  let extra='';
+  if(active<2)extra=' · '+(active?'Fill ':'Heat ')+fmt(data[active?'oil':'factory'].signal[at])+(active?'%':' °C');
+  if(active===4)extra=' · 7D minus 90D '+fmt(data.btc.spread[at])+' pp';
+  $('output').textContent=(active===2?'Day ':'Observation ')+labels[at]+'  |  '+series.map((r,i)=>names[i]+' '+fmt(r[at])+unit).join(' · ')+extra;
+ }
+ slider.oninput=()=>{stop();draw()};
+ play.onclick=()=>{
+  if(play.textContent==='Pause'){stop();return}
+  if(+slider.value===n-1)slider.value=0;
+  draw();play.textContent='Pause';
+  timer=setInterval(()=>{slider.value=+slider.value+1;draw();if(+slider.value===n-1)stop()},active===4?700:180);
+ };
+ draw();
+}
+function show(i){
+ stop();active=i;
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ const d=data[['factory','oil','paths','clusters','btc'][i]];
+ $('#controls').hidden=i===3;$('aside').hidden=i!==4;
+ function heading(source,title,intro,note){
+  $('#source').textContent=d.custom?'Imported observations':source;
+  $('h1').textContent=title;$('#intro').textContent=intro;$('#note').textContent=note;
+ }
+ if(i<2){
+  heading('Synthetic imagery and outcomes',i?'Does oil storage lead price moves?':'Can factory heat predict earnings?',
+   i?'Use floating-roof fill estimates to forecast the next period’s oil return.':'Compare the plant with nearby terrain, then forecast the earnings surprise in percentage points.',
+   'Lower mean absolute error (MAE) wins. Each estimate uses only earlier outcomes. The first eight observations train the model. '+(d.custom?'Check publication dates for overlap.':'A relationship was built into this demo. It provides no evidence of predictive power in markets.'));
+  metrics([['Holdouts',d.labels.length],['Model MAE',fmt(d.mae)+' pp'],['Prior mean MAE',fmt(d.baseline_mae)+' pp'],['MAE reduction',fmt(d.baseline_mae-d.mae)+' pp']]);
+  chart(d.labels,[d.actual,d.forecast,d.baseline],['Actual','Forecast','Prior mean'],i?'%':' pp');
+ }else if(i===2){
+  heading('Seeded simulation · '+d.seed,d.paths.toLocaleString('en-US')+' possible stock paths',
+   'Start at '+fmt(d.spot)+' with '+pct(d.drift)+' annual drift and '+pct(d.vol)+' volatility. Grey lines show eight sample paths.',
+   'The lines show pointwise percentiles. The barrier counts a 20% drop from the initial price at any daily close. Theoretical mean '+fmt(d.expected)+'. Monte Carlo standard error '+fmt(d.se)+'.');
+  metrics([['Terminal mean',fmt(d.mean)],['Loss probability',pct(d.loss)],['Barrier hit',pct(d.breach)],['5th percentile',fmt(d.bands[1].at(-1))]]);
+  chart(d.bands[0],d.bands.slice(1),['P05','Median','P95'],'',d.sample);
+ }else if(i===3){
+  heading('Monthly history · 2015–2021','Which stocks move together?',
+   'The matrix shows training correlations. Each cluster gets the same capital, split by inverse volatility within the group.',
+   'Annualized volatility uses the held-out observations with constant weights and no costs. A smaller number means less realized variation in this sample. Clustering can increase risk.');
+  metrics([['Training rows',d.train],['Holdout rows',d.test],['Cluster volatility',pct(d.vol)],['Equal weight',pct(d.equal)]]);
+  $('#legend').textContent='Green = positive correlation · Orange = negative correlation';
+  const table=document.createElement('table');
+  [ ['Asset',...d.names,'Group','Weight'],...d.names.map((name,k)=>[name,...d.matrix[k],d.groups[k],pct(d.weights[k])]) ].forEach((row,r)=>{
+   const tr=table.insertRow();
+   row.forEach((v,j)=>{
+    const c=tr.insertCell();
+    if(r&&j&&j<=d.names.length){
+     c.textContent=fmt(v);c.style.background='rgba('+(v>=0?'4,109,93,':'207,92,37,')+Math.abs(v)+')';
+     if(Math.abs(v)>.62)c.style.color='white';
+    }else c.textContent=v;
+   });
+  });
+  $('#chart').replaceChildren(table);
+ }else{
+  heading('Simulated ATM surface','How far does the shock travel?',
+   'Replay the 7, 30 and 90 day at-the-money implied volatilities. The curve inverts when 7-day IV exceeds 90-day IV.',
+   'Full-window statistics use the first peak of each series. Lags count observations from the 7-day peak. Timing alone cannot establish causation.');
+  metrics([['7D rise',fmt(d.move[0])+' pp'],['30D lag',d.peak_lag[1]],['90D lag',d.peak_lag[2]],['Inversions',d.inverted+' / '+d.labels.length]]);
+  chart(d.labels,d.iv,['7D','30D','90D'],'%');
+ }
+ $('#save').onclick=()=>{
+  const a=document.createElement('a');a.download='study-'+(i+1)+'.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({study:tabs[i],source:$('#source').textContent,results:d},null,2)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ };
+}
+tabs.forEach((label,i)=>{const b=document.createElement('button');b.textContent='0'+(i+1)+'  '+label;b.onclick=()=>show(i);$('nav').append(b)});
+const stages=[['Before Monday',12],['August 5 selloff',17],['By August 7',7.5]];
+let checkpoint=0;
+function update(){
+ const [name,value]=stages[checkpoint];
+ $('progress').value=value;
+ $('#skew').textContent=name+' · weekly put premium '+(checkpoint===2?'7–8':value)+' vol points';
+}
+$('#next').onclick=()=>{checkpoint=(checkpoint+1)%3;update()};
+update();
+show(0);
+</script></html>
