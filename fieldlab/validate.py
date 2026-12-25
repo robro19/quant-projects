@@ -58,6 +58,17 @@ SPECS = {
         "pp",
         ["Long median", "Last move", "Recent median", "Blend", "Scaled RMS"],
     ),
+    "sector": (
+        "2024",
+        "vol points",
+        [
+            "Prior month",
+            "Annual geometric mean",
+            "Pooled log risk",
+            "Smoothed risk",
+            "Risk blend",
+        ],
+    ),
     "btc": (
         "2025",
         "vol points",
@@ -84,7 +95,7 @@ def selection(key, records):
 
 def paired(key, values, chosen):
     # Resample full dates together so contemporaneous stocks remain correlated.
-    size = 7 if key.startswith("stock") else 1
+    size = 12 if key == "sector" else 7 if key.startswith("stock") else 1
     a = values.reshape(-1, size, values.shape[-1])
     n = len(a)
     if n < 12:
@@ -147,6 +158,7 @@ def studies():
         clusters=m.portfolios(),
         oil_size=m.magnitude(False),
         stock_size=m.magnitude(True),
+        sector=m.sector_risk()[0],
         btc=m.bitcoin(),
     ), intervals
 
@@ -155,6 +167,7 @@ def export(out):
     data, intervals = studies()
     results = {}
     out.mkdir(exist_ok=True, parents=True)
+    sector_names = list(m.read("sector_risk.csv")[0])[1:]
     for key, records in data.items():
         result = evaluate(key, records, intervals)
         with (out / (key + ".csv")).open("w", newline="") as f:
@@ -172,7 +185,11 @@ def export(out):
                     w.writerow(
                         [
                             row[0],
-                            intervals[i][0] if key.startswith("stock") else "",
+                            sector_names[i % 12]
+                            if key == "sector"
+                            else intervals[i][0]
+                            if key.startswith("stock")
+                            else "",
                             *[round(v, 8) for v in row[1:]],
                         ]
                     )

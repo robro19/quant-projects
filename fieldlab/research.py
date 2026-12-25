@@ -260,3 +260,40 @@ def magnitude(equities):
                 (dates[i], value, slow[j], past[-1, j], fast[j], blended[j], scaled[j])
             )
     return result
+
+
+def sector_risk():
+    """Pooled log-risk forecasts on a disjoint universe. One row per ticker-month."""
+    panel = read("sector_risk.csv")
+    names = list(panel[0])[1:]
+    x = np.array([[float(r[s]) for s in names] for r in panel])
+    if len(names) != 12 or not np.isfinite(x).all() or np.any(x <= 0):
+        raise ValueError("Expected twelve positive monthly volatility series")
+    logs = np.log(x)
+    observations = []
+    labels = []
+    forecasts = []
+    for t in range(12, len(panel)):
+        features = np.column_stack(
+            [logs[t - 1], logs[t - 3 : t].mean(axis=0), logs[t - 12 : t].mean(axis=0)]
+        )
+        if t >= 18:
+            train = np.vstack(observations)
+            target = np.concatenate(labels)
+            for j, z in enumerate(features):
+                pooled = np.exp(ridge(train, target, z, 10))
+                smooth = np.exp(0.3 * z[0] + 0.4 * z[1] + 0.3 * z[2])
+                forecasts.append(
+                    (
+                        panel[t]["month"],
+                        x[t, j],
+                        x[t - 1, j],
+                        np.exp(z[2]),
+                        pooled,
+                        smooth,
+                        0.5 * (pooled + smooth),
+                    )
+                )
+        observations.append(features)
+        labels.append(logs[t])
+    return forecasts, names
