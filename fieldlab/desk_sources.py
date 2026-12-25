@@ -62,9 +62,9 @@ def filings(root):
             yield [r["end"], name, r["filed"], r["val"], r["accn"]]
 
 
-def prices(root):
+def prices(root, symbols=STOCKS):
     cols = []
-    for symbol in STOCKS:
+    for symbol in symbols:
         rows = json.loads((root / symbol).read_text())["data"]
         prices = {date.fromisoformat(row["t"]): row["a"] for row in rows}
         if len(prices) != len(rows) or min(prices.values()) <= 0:
@@ -77,7 +77,7 @@ def prices(root):
     if labels[0] != "2022-01" or labels[-1] != "2026-11":
         raise ValueError("Changed source vintage")
     for t, month in enumerate(labels):
-        for j, symbol in enumerate(STOCKS):
+        for j, symbol in enumerate(symbols):
             yield [month, symbol, round(100 * r[t, j], 8), round(100 * v[t, j], 8)]
 
 

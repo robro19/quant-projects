@@ -149,7 +149,7 @@ def inventory(rows, upcoming=False):
     return result
 
 
-def options(rows):
+def options(rows, start="2026-11-01"):
     days, r, iv = zip(*rows, strict=True)
     continuous(days, 1)
     log = np.log(r)
@@ -164,7 +164,7 @@ def options(rows):
                 np.log(iv[t - 1]),
             ]
         )
-        if days[t] >= "2026-11-01":
+        if days[t] >= start and len(features) >= 365:
             preds = [
                 np.exp(
                     ridge(np.array(features[-365:])[:, :k], log[t - 365 : t], x[:k], 10)
