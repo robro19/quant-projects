@@ -21,7 +21,7 @@ FIRMS = {
 }
 
 
-def earnings(root):
+def earnings(root, stop="2026"):
     out = []
     for ticker, cik in FIRMS.items():
         facts = json.loads((root / f"{cik:010d}").read_text())
@@ -31,7 +31,7 @@ def earnings(root):
         seen = set()
         for r in sorted(series, key=lambda r: r["filed"]):
             end = r["end"]
-            if r["form"] != "10-Q" or end in seen or not "2010" <= end < "2026":
+            if r["form"] != "10-Q" or end in seen or not "2010" <= end < stop:
                 continue
             if (
                 not 80
@@ -50,7 +50,7 @@ def earnings(root):
     return sorted(out)
 
 
-def industries(root):
+def industries(root, start=1995, stop=2024):
     with ZipFile(root / "ind.zip") as z:
         rows = iter(csv.reader(z.read(z.namelist()[0]).decode("latin1").splitlines()))
         names = next(r for r in rows if len(r) == 31 and r[1].strip() == "Food")[1:]
@@ -58,11 +58,11 @@ def industries(root):
         for row in rows:
             if not row:
                 break
-            if "1995" <= row[0] < "2024":
+            if str(start) <= row[0] < str(stop):
                 groups.setdefault(row[0][:4] + "-" + row[0][4:6], []).append(
                     list(map(float, row[1:]))
                 )
-    if len(groups) != 348:
+    if len(groups) != 12 * (stop - start):
         raise ValueError("Incomplete industry history")
     result = []
     for month, values in groups.items():
