@@ -12,7 +12,33 @@ import desk_sources
 from ohio_scenes import select
 
 ROOT = Path(__file__).resolve().parent
-NAMES = ["ABT", "MDT", "SYK", "BDX", "ZTS", "TMO", "DHR", "BMY", "GILD", "REGN", "VRTX", "CI", "HUM", "CVS", "ELV", "HCA", "BSX", "DXCM", "IDXX", "MCK"]
+NAMES = [
+    "ABT",
+    "MDT",
+    "SYK",
+    "BDX",
+    "ZTS",
+    "TMO",
+    "DHR",
+    "BMY",
+    "GILD",
+    "REGN",
+    "VRTX",
+    "CI",
+    "HUM",
+    "CVS",
+    "ELV",
+    "HCA",
+    "BSX",
+    "DXCM",
+    "IDXX",
+    "MCK",
+]
+
+
+UTILITIES = (
+    "SO NEE D AEP EXC SRE XEL PEG WEC ED ETR ES AEE CMS DTE PPL FE CNP NI LNT".split()
+)
 
 
 def filings(folder):
@@ -134,6 +160,7 @@ def prepare(folder):
         "scenes": scenes,
         "gulf": inventory(folder),
         "gemini": gemini(folder),
+        "utilities": sorted(desk_sources.prices(folder / "util", UTILITIES)),
         "health": sorted(desk_sources.prices(folder, NAMES)),
     }
 

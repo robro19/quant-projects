@@ -10,7 +10,7 @@ import numpy as np
 from challenge import inventory, options, timeline
 from mill_test import month
 from replication import allocations, stock_bands
-from research import ridge
+from research import minimum_variance, ridge
 from transfer import summarize
 
 BASE = Path(__file__).resolve().parent
@@ -98,13 +98,13 @@ def mill(data, margin):
     return records
 
 
-def health(rows):
+def health(rows, diversified=False):
     names = sorted({r[1] for r in rows})
     dates = sorted({r[0] for r in rows})
     if [(d, n) for d, n, *_ in rows] != [(d, n) for d in dates for n in names] or any(
         month(b, 1) != a for a, b in itertools.pairwise(dates)
     ):
-        raise ValueError("Incomplete healthcare panel")
+        raise ValueError("Incomplete equity panel")
     r, v = (
         np.array([x[2:] for x in rows])
         .reshape(len(dates), len(names), 2)
@@ -112,11 +112,26 @@ def health(rows):
         / 100
     )
     if np.any(r <= -1) or np.any(v <= 0):
-        raise ValueError("Invalid healthcare data")
+        raise ValueError("Invalid equity data")
     bands = []
     for d, n, y, l, h, _, _, a, b in stock_bands(dates, names, r, v):
         bands.append((d, n, y, l, h, a, b, 0.35 * l + 0.65 * a, 0.35 * h + 0.65 * b))
-    return bands, allocations(dates, r)
+    if not diversified:
+        return bands, allocations(dates, r)
+    # A separate test following the healthcare failure. Trade from drifted weights.
+    equal = np.full(len(names), 1 / len(names))
+    previous = np.zeros((3, len(names)))
+    portfolio = []
+    for t in range(24, len(dates)):
+        mv = minimum_variance(r[t - 24 : t], 0.2)
+        w = np.array([equal, mv, 0.5 * (equal + mv)])
+        turnover = np.abs(w - previous).sum(axis=1)
+        held = w * (1 + r[t])
+        gross = held.sum(axis=1)
+        previous = held / gross[:, None]
+        net = 100 * (gross * (1 - 0.001 * turnover) - 1)
+        portfolio.append((dates[t], "", 0.0, *net))
+    return bands, portfolio
 
 
 def score(key, records, title, unit, models, note):
@@ -188,6 +203,27 @@ def build(data):
             "Gemini hourly BTC/USD returns with the prior Deribit DVOL close. The exchange is new. The calendar dates and implied volatility series overlap earlier tests.",
         )
     ]
+    utility, diversified = health(data["utilities"], True)
+    result["paths"].append(
+        score(
+            "paths",
+            utility,
+            "Utility ranges",
+            "Interval score",
+            ["Gaussian", "Adaptive", "Blended range"],
+            "A second group of 20 stocks. Identical interval rules and dates to the healthcare test.",
+        )
+    )
+    result["clusters"].append(
+        score(
+            "clusters",
+            diversified,
+            "Utility portfolios",
+            "Annualized volatility (%)",
+            ["Equal", "Minimum variance", "50/50 blend"],
+            "After the healthcare comparison, a separate test mixes minimum variance and equal weights equally at each rebalance. All three strategies pay the same cost rate.",
+        )
+    )
     return result
 
 
