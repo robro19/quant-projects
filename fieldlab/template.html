@@ -1,154 +1,1155 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Field Lab | Quant Projects</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#112e31;font:16px/1.55 system-ui,sans-serif}
-main{max-width:1110px;margin:auto;padding:4vh 4vw}header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-header{border-bottom:1px solid #aebeb7;padding-bottom:16px}header strong{font-size:21px;letter-spacing:-1px}
-small,output,.tag,footer{font:12px/1.6 monospace;letter-spacing:.04em}small,.tag{text-transform:uppercase}
-.tag{color:#186651;background:#dceee4;padding:6px 11px;border-radius:4px}
-button,a{font:inherit;color:inherit;cursor:pointer}button{border:1px solid #bbc8bf;background:transparent;border-radius:6px;padding:9px 14px}
-button:hover{background:#e0e8df}button[aria-pressed=true],#play{background:#12393a;color:white}
-nav{justify-content:start;margin:24px 0 36px}h1{font:normal clamp(32px,5vw,55px)/1.12 Georgia;letter-spacing:-.04em;margin:12px 0}
-p{max-width:78ch;color:#445d5a;margin:12px 0 22px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin:25px 0}
-.metrics div{padding:12px 0;border-top:2px solid #abbbb1}b{display:block;font-size:clamp(21px,3vw,32px);font-weight:550;font-variant-numeric:tabular-nums}
-article{background:white;padding:20px;border-radius:12px;border:1px solid #d7ded9}
-svg{width:100%;display:block;min-width:520px}#chart{overflow:auto}#legend{display:flex;flex-wrap:wrap;gap:15px;font-size:14px}
-input{width:100%;accent-color:#087866}output{font-size:14px;overflow-wrap:anywhere}
-table{border-collapse:collapse;width:100%;text-align:center;font:13px monospace;margin:15px 0}td,th{padding:10px 5px}
-footer{border-top:1px solid #b8c8c0;padding-top:18px;margin-top:26px}a{color:#086655}
-@media(max-width:600px){nav{gap:6px;margin:15px 0}button{padding:7px;font-size:14px}article{padding:12px}}
-</style>
-<main>
-<header><strong>◩ &nbsp; Field Lab</strong><small>Quant Projects &nbsp; / &nbsp; Research desk</small></header>
-<nav aria-label="Studies"></nav>
-<span class="tag" id="source"></span><h1></h1><p id="intro"></p>
-<section class="metrics"></section>
-<article><div id="legend"></div><div id="chart"></div>
-<div id="controls"><input type="range" aria-label="Observation" min="0" value="0"><div class="row"><output aria-live="polite"></output><button id="play">Replay</button></div></div>
-</article>
-<p id="note"></p>
-<aside hidden><h3>Historical checkpoints · August 2024</h3>
-<div class="row"><button id="next">Next checkpoint →</button><output id="skew"></output></div>
-<progress max="20" value="12" style="width:100%;accent-color:#c5552b"></progress>
-<p>BTC weekly put premium reached 12 volatility points before Monday’s selloff, peaked at 17 on Monday and eased to about 7–8 by the August 7 report. These three published skew observations measure put demand relative to calls. The chart above tracks a different quantity, at-the-money implied volatility.</p>
-<a href="https://insights.deribit.com/industry/crypto-rocked-by-volatility-surge/">Read the Deribit market commentary ↗</a></aside>
-<footer>Local report · No orders or live feeds <button id="save">Export study JSON ↓</button></footer>
-</main>
-<script>
-const data=/*DATA*/;
-const $=q=>document.querySelector(q), fmt=x=>x.toFixed(2), pct=x=>fmt(x*100)+'%';
-const colors=['#087766','#cf5c25','#495ca6'], slider=$('input'), play=$('#play');
-const tabs=['Factory heat','Oil storage','Stock paths','Equity clusters','BTC options'];
-let active,timer;
-function stop(){clearInterval(timer);play.textContent='Replay'}
-function metrics(items){
- $('.metrics').replaceChildren();
- for(const [label,value] of items){
-  const box=document.createElement('div');
-  box.innerHTML='<small>'+label+'</small><b>'+value+'</b>';
-  $('.metrics').append(box);
- }
-}
-function chart(labels,series,names,unit='',tracks=[]){
- const n=labels.length;
- let lo=Infinity,hi=-Infinity;
- for(const row of [...series,...tracks])for(const v of row){lo=Math.min(v,lo);hi=Math.max(v,hi)}
- const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
- const x=i=>80+790*i/Math.max(1,n-1), y=v=>285-255*(v-lo)/(hi-lo);
- const points=(row,end)=>row.slice(0,end+1).map((v,i)=>x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
- $('#legend').innerHTML=names.map((s,i)=>'<strong style="color:'+colors[i]+'">● '+s+'</strong>').join('');
- slider.max=n-1;slider.value=n-1;
- function draw(){
-  const at=+slider.value, end=active===4?at:n-1;
-  let svg='<svg viewBox="0 0 900 330" role="img" aria-label="Study series" font-family="monospace" font-size="14" fill="#526963">';
-  for(let i=0;i<5;i++){
-   const v=lo+(hi-lo)*i/4;
-   svg+='<path d="M80 '+y(v)+'h790" stroke="#dce4df"/><text x="72" y="'+(y(v)+5)+'" text-anchor="end">'+fmt(v)+'</text>';
-  }
-  for(let i of new Set([0,Math.floor((n-1)/2),n-1]))
-   svg+='<text x="'+x(i)+'" y="312" text-anchor="middle">'+(active===2?labels[i]:i+1)+'</text>';
-  for(const row of tracks)svg+='<polyline fill="none" stroke="#c1ccc8" stroke-width="1.2" points="'+points(row,end)+'"/>';
-  svg+='<path d="M'+x(at)+' 23v265" stroke="#748e83" stroke-dasharray="5 4"/>';
-  series.forEach((row,k)=>{
-   svg+='<polyline stroke="'+colors[k]+'" stroke-width="2.6" fill="none" points="'+points(row,end)+'"/><circle r="5" cx="'+x(at)+'" cy="'+y(row[at])+'" fill="'+colors[k]+'"/>';
-  });
-  $('#chart').innerHTML=svg+'</svg>';
-  let extra='';
-  if(active<2)extra=' · '+(active?'Fill ':'Heat ')+fmt(data[active?'oil':'factory'].signal[at])+(active?'%':' °C');
-  if(active===4)extra=' · 7D minus 90D '+fmt(data.btc.spread[at])+' pp';
-  $('output').textContent=(active===2?'Day ':'Observation ')+labels[at]+'  |  '+series.map((r,i)=>names[i]+' '+fmt(r[at])+unit).join(' · ')+extra;
- }
- slider.oninput=()=>{stop();draw()};
- play.onclick=()=>{
-  if(play.textContent==='Pause'){stop();return}
-  if(+slider.value===n-1)slider.value=0;
-  draw();play.textContent='Pause';
-  timer=setInterval(()=>{slider.value=+slider.value+1;draw();if(+slider.value===n-1)stop()},active===4?700:180);
- };
- draw();
-}
-function show(i){
- stop();active=i;
- document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
- const d=data[['factory','oil','paths','clusters','btc'][i]];
- $('#controls').hidden=i===3;$('aside').hidden=i!==4;
- function heading(source,title,intro,note){
-  $('#source').textContent=d.custom?'Imported observations':source;
-  $('h1').textContent=title;$('#intro').textContent=intro;$('#note').textContent=note;
- }
- if(i<2){
-  heading('Synthetic imagery and outcomes',i?'Does oil storage lead price moves?':'Can factory heat predict earnings?',
-   i?'Use floating-roof fill estimates to forecast the next period’s oil return.':'Compare the plant with nearby terrain, then forecast the earnings surprise in percentage points.',
-   'Lower mean absolute error (MAE) wins. Each estimate uses only earlier outcomes. The first eight observations train the model. '+(d.custom?'Check publication dates for overlap.':'A relationship was built into this demo. It provides no evidence of predictive power in markets.'));
-  metrics([['Holdouts',d.labels.length],['Model MAE',fmt(d.mae)+' pp'],['Prior mean MAE',fmt(d.baseline_mae)+' pp'],['MAE reduction',fmt(d.baseline_mae-d.mae)+' pp']]);
-  chart(d.labels,[d.actual,d.forecast,d.baseline],['Actual','Forecast','Prior mean'],i?'%':' pp');
- }else if(i===2){
-  heading('Seeded simulation · '+d.seed,d.paths.toLocaleString('en-US')+' possible stock paths',
-   'Start at '+fmt(d.spot)+' with '+pct(d.drift)+' annual drift and '+pct(d.vol)+' volatility. Grey lines show eight sample paths.',
-   'The lines show pointwise percentiles. The barrier counts a 20% drop from the initial price at any daily close. Theoretical mean '+fmt(d.expected)+'. Monte Carlo standard error '+fmt(d.se)+'.');
-  metrics([['Terminal mean',fmt(d.mean)],['Loss probability',pct(d.loss)],['Barrier hit',pct(d.breach)],['5th percentile',fmt(d.bands[1].at(-1))]]);
-  chart(d.bands[0],d.bands.slice(1),['P05','Median','P95'],'',d.sample);
- }else if(i===3){
-  heading('Monthly history · 2015–2021','Which stocks move together?',
-   'The matrix shows training correlations. Each cluster gets the same capital, split by inverse volatility within the group.',
-   'Annualized volatility uses the held-out observations with constant weights and no costs. A smaller number means less realized variation in this sample. Clustering can increase risk.');
-  metrics([['Training rows',d.train],['Holdout rows',d.test],['Cluster volatility',pct(d.vol)],['Equal weight',pct(d.equal)]]);
-  $('#legend').textContent='Green = positive correlation · Orange = negative correlation';
-  const table=document.createElement('table');
-  [ ['Asset',...d.names,'Group','Weight'],...d.names.map((name,k)=>[name,...d.matrix[k],d.groups[k],pct(d.weights[k])]) ].forEach((row,r)=>{
-   const tr=table.insertRow();
-   row.forEach((v,j)=>{
-    const c=tr.insertCell();
-    if(r&&j&&j<=d.names.length){
-     c.textContent=fmt(v);c.style.background='rgba('+(v>=0?'4,109,93,':'207,92,37,')+Math.abs(v)+')';
-     if(Math.abs(v)>.62)c.style.color='white';
-    }else c.textContent=v;
-   });
-  });
-  $('#chart').replaceChildren(table);
- }else{
-  heading('Simulated ATM surface','How far does the shock travel?',
-   'Replay the 7, 30 and 90 day at-the-money implied volatilities. The curve inverts when 7-day IV exceeds 90-day IV.',
-   'Full-window statistics use the first peak of each series. Lags count observations from the 7-day peak. Timing alone cannot establish causation.');
-  metrics([['7D rise',fmt(d.move[0])+' pp'],['30D lag',d.peak_lag[1]],['90D lag',d.peak_lag[2]],['Inversions',d.inverted+' / '+d.labels.length]]);
-  chart(d.labels,d.iv,['7D','30D','90D'],'%');
- }
- $('#save').onclick=()=>{
-  const a=document.createElement('a');a.download='study-'+(i+1)+'.json';
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({study:tabs[i],source:$('#source').textContent,results:d},null,2)],{type:'application/json'}));
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
- };
-}
-tabs.forEach((label,i)=>{const b=document.createElement('button');b.textContent='0'+(i+1)+'  '+label;b.onclick=()=>show(i);$('nav').append(b)});
-const stages=[['Before Monday',12],['August 5 selloff',17],['By August 7',7.5]];
-let checkpoint=0;
-function update(){
- const [name,value]=stages[checkpoint];
- $('progress').value=value;
- $('#skew').textContent=name+' · weekly put premium '+(checkpoint===2?'7–8':value)+' vol points';
-}
-$('#next').onclick=()=>{checkpoint=(checkpoint+1)%3;update()};
-update();
-show(0);
-</script></html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Field Lab | Quant Projects</title>
+  <style>
+    :root {
+      --ink: #152738;
+      --sub: #536679;
+      --line: #d1dae1;
+      --accent: #1457a0;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        15px/1.48 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+      color: var(--ink);
+      background: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 1280px;
+      padding: 0 4%;
+      margin: auto;
+    }
+    header,
+    nav,
+    .row,
+    footer,
+    #controls,
+    #legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header,
+    footer,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      height: 62px;
+      color: white;
+      background: #12263a;
+      box-shadow: 0 0 0 100vmax #12263a;
+      clip-path: inset(0 -100vmax);
+    }
+    header strong {
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      letter-spacing: -0.7px;
+    }
+    small,
+    footer,
+    .tag,
+    #legend,
+    output {
+      font: 12px/1.5 var(--mono);
+    }
+    small,
+    .tag {
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+    header small {
+      color: #c6d7e6;
+      margin-left: 15px;
+      font-size: 11px;
+      font-weight: 400;
+    }
+    button,
+    a {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: white;
+      padding: 7px 12px;
+      font-weight: 550;
+      font-size: 13px;
+    }
+    button:hover {
+      background: #edf4fc;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #e99439;
+    }
+    #save {
+      color: white;
+      background: transparent;
+      border-color: #7691a9;
+    }
+    #save:hover {
+      background: #294662;
+    }
+    nav {
+      gap: clamp(14px, 3vw, 46px);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 28px;
+    }
+    nav button {
+      color: #51677b;
+      border: 0;
+      border-radius: 0;
+      padding: 16px 0 13px;
+      background: none;
+      white-space: nowrap;
+      font-size: 14px;
+      border-bottom: 3px solid transparent;
+    }
+    nav button span {
+      font: 12px var(--mono);
+      margin-right: 9px;
+      color: #788899;
+    }
+    nav button[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tag {
+      color: var(--accent);
+      font-weight: bold;
+    }
+    h1 {
+      font:
+        normal clamp(32px, 3.5vw, 46px)/1.1 Georgia,
+        serif;
+      letter-spacing: -0.035em;
+      margin: 8px 0 10px;
+    }
+    p {
+      color: var(--sub);
+      margin: 6px 0 12px;
+    }
+    #intro {
+      max-width: 98ch;
+    }
+    h2,
+    h3 {
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      font-size: 18px;
+      margin: 0 0 9px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-block: 1px solid var(--line);
+      margin: 22px 0 26px;
+      padding: 14px 0;
+    }
+    .metrics div {
+      padding-left: 24px;
+      border-left: 1px solid var(--line);
+    }
+    .metrics div:first-child {
+      padding: 0;
+      border: 0;
+    }
+    .metrics small {
+      color: var(--sub);
+      font-size: 11px;
+    }
+    .metrics b {
+      display: block;
+      font-size: clamp(22px, 2.1vw, 30px);
+      letter-spacing: -0.035em;
+      font-weight: 550;
+    }
+    #desk {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(290px, 30%);
+      gap: 3%;
+    }
+    article,
+    #detail {
+      min-width: 0;
+    }
+    #legend {
+      flex-wrap: wrap;
+      color: var(--sub);
+      gap: 9px 20px;
+      margin-bottom: 12px;
+    }
+    #chart {
+      overflow: auto;
+    }
+    #chart svg {
+      display: block;
+      width: 100%;
+      cursor: crosshair;
+      touch-action: pan-y;
+    }
+    #detail {
+      border-left: 1px solid var(--line);
+      padding-left: 24px;
+      font-size: 14px;
+      line-height: 1.46;
+      color: var(--sub);
+    }
+    #detail h3 {
+      color: var(--ink);
+    }
+    #detail img {
+      width: 100%;
+      max-height: 215px;
+      object-fit: cover;
+      object-position: center 52%;
+      display: block;
+      margin-bottom: 10px;
+    }
+    #detail button {
+      padding: 6px 8px;
+      margin: 6px 4px 0 0;
+      font: 12px var(--mono);
+    }
+    #detail button[aria-pressed="true"],
+    #play {
+      color: white;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    #play {
+      min-width: 80px;
+    }
+    #controls {
+      padding: 8px 0 12px;
+      flex-wrap: wrap;
+    }
+    input {
+      accent-color: var(--accent);
+      flex: 1;
+      min-width: 50px;
+      cursor: pointer;
+    }
+    output {
+      display: block;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    #readout {
+      flex-basis: 100%;
+      background: #f0f4f8;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    #note,
+    aside {
+      margin: 24px 0;
+      padding: 15px 0;
+      border-top: 1px solid var(--line);
+      max-width: 100%;
+      font-size: 14px;
+    }
+    #note:before {
+      content: "Interpretation";
+      font-weight: 650;
+      color: var(--ink);
+      margin-right: 12px;
+    }
+    #note {
+      margin-bottom: 0;
+    }
+    aside {
+      margin-top: 0;
+      max-width: 85ch;
+    }
+    aside progress {
+      height: 12px;
+      margin: 10px 0;
+    }
+    a {
+      color: var(--accent);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: right;
+      font: 12px var(--mono);
+      margin-bottom: 10px;
+    }
+    td,
+    th {
+      padding: 11px 6px;
+      border-bottom: 1px solid #dce3eb;
+    }
+    td:first-child {
+      text-align: left;
+    }
+    tr:first-child {
+      color: #4a6278;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    #chart td {
+      padding: 14px 6px;
+    }
+    #chart tr:hover td {
+      outline: 1px solid #8397aa;
+    }
+    #detail td {
+      font-size: 11px;
+      white-space: normal;
+      padding: 8px 3px;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      color: var(--sub);
+      padding: 16px 0 28px;
+    }
+    figure {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+    }
+    figure canvas {
+      width: min(52%, 162px);
+      image-rendering: pixelated;
+    }
+    figcaption {
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    figcaption b {
+      display: block;
+      color: var(--ink);
+      margin-top: 8px;
+    }
+    #detail svg {
+      width: 100%;
+      margin: 8px 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 940px) {
+      #desk {
+        display: block;
+      }
+      #detail {
+        border: 0;
+        border-top: 1px solid var(--line);
+        padding: 18px 0 0;
+        margin-top: 16px;
+      }
+      #detail img {
+        max-width: 290px;
+        max-height: 260px;
+      }
+      #detail section {
+        display: flex;
+        gap: 20px;
+      }
+      nav {
+        justify-content: space-between;
+        gap: 0;
+      }
+      nav button span {
+        display: none;
+      }
+      #detail svg {
+        max-width: 400px;
+        display: block;
+      }
+    }
+    @media (max-width: 650px) {
+      main {
+        padding: 0 16px;
+      }
+      header {
+        height: 54px;
+      }
+      header small {
+        display: none;
+      }
+      header strong {
+        font-size: 18px;
+      }
+      nav {
+        width: 100%;
+        overflow-x: auto;
+        gap: 22px;
+        margin-bottom: 18px;
+      }
+      nav button {
+        font-size: 13px;
+        padding: 12px 0 10px;
+      }
+      nav::-webkit-scrollbar {
+        height: 3px;
+      }
+      nav::-webkit-scrollbar-thumb {
+        background: var(--line);
+      }
+      .tag {
+        font-size: 10px;
+      }
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 0;
+        margin: 16px 0;
+        padding: 10px 0;
+      }
+      .metrics div:nth-child(odd) {
+        padding: 0;
+        border: 0;
+      }
+      .metrics div {
+        padding-left: 14px;
+      }
+      .metrics small {
+        font-size: 10px;
+      }
+      #legend {
+        font-size: 11px;
+        gap: 9px;
+      }
+      #detail section {
+        display: block;
+      }
+      #detail img {
+        max-width: 100%;
+        max-height: 275px;
+      }
+      #readout {
+        font-size: 12px;
+      }
+      #chart td {
+        padding: 9px 4px;
+      }
+      #chart td:first-child {
+        position: sticky;
+        left: 0;
+        background: white;
+      }
+      .row,
+      footer {
+        flex-wrap: wrap;
+      }
+      #chart table {
+        font-size: 11px;
+      }
+      h1 {
+        font-size: 31px;
+      }
+      body {
+        font-size: 14px;
+      }
+    }
+    nav button em {
+      display: none;
+    }
+    @media (max-width: 650px) {
+      nav {
+        gap: 0;
+        justify-content: space-between;
+      }
+      nav button {
+        font-size: clamp(11px, 3.3vw, 14px);
+        min-height: 44px;
+      }
+      nav button em {
+        display: inline;
+        font-style: normal;
+      }
+      nav button b {
+        display: none;
+      }
+      #chart td,
+      #chart tr:first-child {
+        font-size: clamp(8px, 2.48vw, 11px);
+        padding: 11px 1px;
+        text-align: center;
+      }
+      #chart table {
+        table-layout: auto;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong
+        ><svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true">
+          <path
+            d="M1 23V3h27M7 23V9h14M13 23v-8h7"
+            stroke="#a7d6ff"
+            stroke-width="3"
+            fill="none"
+          />
+          <path d="M19 23h9" stroke="white" stroke-width="3" />
+        </svg>
+        Field Lab <small>Quantitative research</small></strong
+      ><button id="save">Export JSON ↓</button>
+    </header>
+    <nav aria-label="Studies"></nav>
+    <span class="tag" id="source"></span>
+    <h1></h1>
+    <p id="intro"></p>
+    <section class="metrics"></section>
+    <div id="desk">
+      <article>
+        <h2 id="plotTitle"></h2>
+        <div id="legend"></div>
+        <div id="chart"></div>
+        <div id="controls">
+          <button id="play">Replay</button
+          ><input
+            type="range"
+            aria-label="Observation"
+            min="0"
+            value="0"
+          /><output id="readout" aria-live="polite"></output>
+        </div>
+      </article>
+      <div id="detail"></div>
+    </div>
+    <p id="note"></p>
+    <aside hidden>
+      <h3>Historical checkpoints · August 2024</h3>
+      <div class="row">
+        <button id="next">Next checkpoint →</button><output id="skew"></output>
+      </div>
+      <progress
+        max="20"
+        value="12"
+        style="width: 100%; accent-color: #c5552b"
+      ></progress>
+      <p>
+        BTC weekly put premium reached 12 volatility points before Monday’s
+        selloff, peaked at 17 on Monday and eased to about 7–8 by the August 7
+        report. These three published skew observations measure put demand
+        relative to calls. The chart above tracks a different quantity, 30-day
+        implied volatility and trailing realized volatility.
+      </p>
+      <a
+        href="https://insights.deribit.com/industry/crypto-rocked-by-volatility-surge/"
+        >Read the Deribit market commentary ↗</a
+      >
+    </aside>
+    <footer>
+      Local report · No orders or live feeds
+      <a href="https://github.com/robro19/quant-projects/tree/main/fieldlab"
+        >Methods and source data ↗</a
+      >
+    </footer>
+  </main>
+  <script>
+    const data = __STUDY_DATA__;
+    const $ = (q) => document.querySelector(q),
+      fmt = (x) => x.toFixed(2),
+      pct = (x) => fmt(x * 100) + "%";
+    const colors = ["#1457a0", "#b6501d", "#647782"],
+      slider = $("input"),
+      play = $("#play");
+    const tabs = [
+      "Factory heat",
+      "Oil storage",
+      "Stock paths",
+      "Equity clusters",
+      "BTC options",
+    ];
+    let active, timer;
+    function stop() {
+      clearInterval(timer);
+      play.textContent = "Replay";
+    }
+    function metrics(items) {
+      $(".metrics").replaceChildren();
+      for (const [label, value] of items) {
+        const box = document.createElement("div");
+        box.innerHTML = "<small>" + label + "</small><b>" + value + "</b>";
+        $(".metrics").append(box);
+      }
+    }
+    function companion(i, d, detail) {
+      $("#plotTitle").textContent = [
+        "Quarterly earnings per share",
+        "Monthly oil price change",
+        "Price distribution by trading day",
+        "Return correlations",
+        "Implied and realized volatility",
+      ][i];
+      if (d.custom && i === 0)
+        $("#plotTitle").textContent = "Earnings surprise";
+      if (d.custom && i === 4)
+        $("#plotTitle").textContent = "Volatility by expiry";
+      if (i === 0 && !d.custom) {
+        detail.innerHTML =
+          '<h3>Burns Harbor, Indiana</h3><figure><canvas width="61" height="121" aria-label="Landsat surface temperature with two sampling regions"></canvas><figcaption>10 August 2024<br>Landsat 8 · 30 m grid<b>A · Steelworks</b>Median 38.0 °C<b>B · Reference</b>Median 26.4 °C<br><br>Temperature<br><div style="background:linear-gradient(90deg,#15305a,#488897,#f6da90,#c54221);height:7px;margin:5px 0"></div>15 °C &nbsp; 45 °C</figcaption></figure>';
+        const c = $("canvas").getContext("2d"),
+          pal = [
+            [21, 48, 90],
+            [72, 136, 151],
+            [246, 218, 144],
+            [197, 66, 33],
+          ];
+        d.thermal.forEach((row, y) =>
+          row.forEach((dn, x) => {
+            const a = Math.max(
+                0,
+                Math.min(2.999, (dn * 0.00341802 - 124.15 - 15) / 10),
+              ),
+              j = Math.floor(a);
+            c.fillStyle = dn
+              ? "rgb(" +
+                pal[j]
+                  .map((v, k) => Math.round(v + (pal[j + 1][k] - v) * (a - j)))
+                  .join(",") +
+                ")"
+              : "#ddd";
+            c.fillRect(x, y, 1, 1);
+          }),
+        );
+        c.strokeStyle = "white";
+        c.font = "bold 6px Arial";
+        [30, 88].forEach((y, j) => {
+          c.beginPath();
+          c.arc(30, y, 15, 0, Math.PI * 2);
+          c.stroke();
+          c.fillStyle = "#11263a";
+          c.fillRect(40, y - 16, 8, 8);
+          c.fillStyle = "white";
+          c.fillText(j ? "B" : "A", 42, y - 10);
+        });
+      } else if (i === 0 || i === 2 || i === 4) {
+        const previous = detail.textContent;
+        detail.innerHTML = "<h3></h3>";
+        const rows = [];
+        if (i === 0) {
+          $("#detail h3").textContent = "Forecast errors";
+          d.labels
+            .slice(-6)
+            .forEach((t, j) =>
+              rows.push([
+                t,
+                fmt(d.forecast.slice(-6)[j] - d.actual.slice(-6)[j]) + " pp",
+              ]),
+            );
+        } else if (i === 2) {
+          $("#detail h3").textContent = "Terminal distribution";
+          const hist = d.histogram;
+          if (hist) {
+            const peak = Math.max(...hist[0]);
+            let bars =
+              '<svg viewBox="0 0 300 128" role="img" aria-label="Terminal price histogram">';
+            hist[0].forEach((v, k) => {
+              const height = (100 * v) / peak;
+              bars += `<rect x="${k * 7.5}" y="${104 - height}" width="6.6" height="${height}" fill="${hist[1][k] < d.spot ? "#bb571f" : "#1457a0"}"/>`;
+            });
+            detail.insertAdjacentHTML(
+              "beforeend",
+              bars +
+                '<text x="0" y="121" font-size="11">' +
+                fmt(hist[1][0]) +
+                '</text><text x="300" y="121" text-anchor="end" font-size="11">' +
+                fmt(hist[1].at(-1)) +
+                "</text></svg>",
+            );
+          }
+          rows.push(
+            ["Median", fmt(d.bands[2].at(-1))],
+            ["95th percentile", fmt(d.bands[3].at(-1))],
+          );
+          if (d.symbol)
+            rows.push(
+              ["Actual close", fmt(d.actual)],
+              [
+                "90% interval coverage",
+                d.coverage + " of " + d.windows.length + " years",
+              ],
+            );
+        } else {
+          $("#detail h3").textContent = d.custom
+            ? "Peak moves"
+            : "BTC perpetual price";
+          if (d.custom)
+            d.move.forEach((v, j) =>
+              rows.push([["7 days", "30 days", "90 days"][j], fmt(v) + " pp"]),
+            );
+          else {
+            const low = d.price.reduce(
+                (best, p, j) => (p < d.price[best] ? j : best),
+                0,
+              ),
+              high = d.price.reduce(
+                (best, p, j) => (p > d.price[best] ? j : best),
+                0,
+              );
+            const points = d.price.map((v, j) => [
+              (j * 298) / (d.price.length - 1),
+              10 +
+                (104 * (d.price[high] - v)) /
+                  (d.price[high] - d.price[low] || 1),
+            ]);
+            detail.insertAdjacentHTML(
+              "beforeend",
+              `<svg viewBox="0 0 300 126"><polyline stroke="#1457a0" stroke-width="1.7" points="${points.join(" ")}" fill="none"/><circle cx="${points[low][0]}" cy="${points[low][1]}" r="3" fill="#ba501e"/></svg>`,
+            );
+            rows.push(
+              ["High", "$" + fmt(d.price[high])],
+              ["Low", "$" + fmt(d.price[low])],
+              ["Low UTC", d.labels[low]],
+              ["DVOL peak UTC", d.peak_time],
+            );
+          }
+        }
+        for (const [k, v] of rows) {
+          const div = document.createElement("div");
+          div.className = "row";
+          div.style.cssText =
+            "border-top:1px solid var(--line);padding:9px 0;font:12px var(--mono)";
+          const b = document.createElement("b");
+          b.textContent = v;
+          div.append(k, b);
+          detail.append(div);
+        }
+        if (previous) {
+          const p = document.createElement("p");
+          p.textContent = previous;
+          detail.append(p);
+        }
+      }
+    }
+    function chart(labels, series, names, unit = "", tracks = []) {
+      const n = labels.length,
+        holder = $("#chart");
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const row of [...series, ...tracks])
+        for (const v of row) {
+          lo = Math.min(v, lo);
+          hi = Math.max(v, hi);
+        }
+      if (active < 2) {
+        lo = Math.min(0, lo);
+        hi = Math.max(0, hi);
+      }
+      const pad = (hi - lo) * 0.09 || 1;
+      lo -= pad;
+      hi += pad;
+      $("#legend").innerHTML = names
+        .map(
+          (name, i) =>
+            '<strong style="color:' + colors[i] + '">● ' + name + "</strong>",
+        )
+        .join("");
+      slider.max = n - 1;
+      slider.value = n - 1;
+      function draw() {
+        const w = holder.clientWidth || 720,
+          h = w < 500 ? 240 : 285,
+          right = w - 35,
+          left = 51;
+        const x = (i) => left + ((right - left) * i) / Math.max(1, n - 1),
+          y = (v) => h - 30 - ((h - 45) * (v - lo)) / (hi - lo);
+        const at = +slider.value,
+          end = active === 4 ? at : n - 1;
+        let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Historical and model series" font-size="11" font-family="monospace" fill="#54697a">`;
+        for (let i = 0; i < 5; i++) {
+          const v = lo + ((hi - lo) * i) / 4;
+          svg += `<path d="M${left} ${y(v)}H${right}" stroke="#d9e0e6"/><text x="43" y="${y(v) + 4}" text-anchor="end">${v.toFixed(Math.abs(hi - lo) > 60 ? 0 : 2)}</text>`;
+        }
+        if (lo < 0 && hi > 0)
+          svg += `<path d="M${left} ${y(0)}H${right}" stroke="#8192a4"/>`;
+        const ticks = Math.min(n, w < 520 ? 3 : 6);
+        for (let j = 0; j < ticks; j++) {
+          let i = Math.round(((n - 1) * j) / Math.max(1, ticks - 1));
+          let label = active === 2 ? labels[i] : String(labels[i]).slice(0, 7);
+          if (active === 4) label = String(labels[i]).slice(5, 10);
+          svg += `<text x="${x(i)}" y="${h - 7}" text-anchor="middle">${label}</text>`;
+        }
+        const points = (row) =>
+          row
+            .slice(0, end + 1)
+            .map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1));
+        if (active === 2)
+          svg += `<polygon fill="#e4eefb" points="${points(series[0]).concat(points(series[2]).reverse()).join(" ")}"/>`;
+        for (const row of tracks)
+          svg += `<polyline stroke="#9aaebf" stroke-opacity=".68" fill="none" points="${points(row).join(" ")}"/>`;
+        if (active === 4)
+          svg += `<polygon fill="#e7f0fb" points="${left},${h - 30} ${points(series[0]).join(" ")} ${x(end)},${h - 30}"/>`;
+        svg += `<path d="M${x(at)} 8V${h - 30}" stroke="#8294aa" stroke-dasharray="3 3"/>`;
+        series.forEach((row, k) => {
+          svg += `<polyline fill="none" stroke="${colors[k]}" stroke-linejoin="round" stroke-width="${k === 2 ? 1.5 : 2}" stroke-dasharray="${k === 2 && active < 2 ? "4 4" : "none"}" points="${points(row).join(" ")}"/>`;
+          if (n < 15)
+            row
+              .slice(0, end + 1)
+              .forEach(
+                (v, i) =>
+                  (svg += `<circle fill="${colors[k]}" cx="${x(i)}" cy="${y(v)}" r="3"/>`),
+              );
+          svg += `<circle fill="${colors[k]}" stroke="white" stroke-width="1.5" cx="${x(at)}" cy="${y(row[at])}" r="4.5"/>`;
+        });
+        holder.innerHTML = svg + "</svg>";
+        let extra = "";
+        if (active < 2)
+          extra =
+            " · " +
+            (active ? (data.oil.custom ? "Fill " : "Stock YoY ") : "Heat ") +
+            fmt(data[active ? "oil" : "factory"].signal[at]) +
+            (active ? "%" : " °C");
+        if (active === 4)
+          extra = data.btc.custom
+            ? " · Spread " + fmt(data.btc.spread[at]) + " pp"
+            : " · BTC perp $" + fmt(data.btc.price[at]);
+        $("#readout").textContent =
+          (active === 2 ? "Day " : "") +
+          labels[at] +
+          "  |  " +
+          series.map((r, i) => names[i] + " " + fmt(r[at]) + unit).join(" · ") +
+          extra;
+      }
+      const seek = (e) => {
+        if (play.textContent === "Pause" && e.type === "pointermove") return;
+        const rect = holder.getBoundingClientRect();
+        slider.value = Math.round(
+          ((e.clientX - rect.left - 51) / (rect.width - 86)) * (n - 1),
+        );
+        stop();
+        draw();
+      };
+      holder.onpointerdown = seek;
+      holder.onpointermove = (e) => {
+        if (e.pointerType === "mouse" || e.buttons) seek(e);
+      };
+      window.onresize = draw;
+      slider.oninput = () => {
+        stop();
+        draw();
+      };
+      play.onclick = () => {
+        if (play.textContent === "Pause") {
+          stop();
+          return;
+        }
+        if (+slider.value === n - 1) slider.value = 0;
+        draw();
+        play.textContent = "Pause";
+        timer = setInterval(
+          () => {
+            slider.value = +slider.value + 1;
+            draw();
+            if (+slider.value === n - 1) stop();
+          },
+          active === 4 && !data.btc.custom ? 90 : 300,
+        );
+      };
+      draw();
+    }
+    function show(i) {
+      stop();
+      active = i;
+      window.onresize = null;
+      $("#chart").onpointermove = $("#chart").onpointerdown = null;
+      const current = document.querySelectorAll("nav button")[i];
+      const nav = $("nav");
+      if (
+        current.offsetLeft + current.offsetWidth - nav.scrollLeft >
+          nav.offsetWidth ||
+        current.offsetLeft - nav.scrollLeft < 20
+      )
+        nav.scrollLeft = current.offsetLeft - nav.offsetWidth / 2;
+
+      document
+        .querySelectorAll("nav button")
+        .forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+      const d = data[["factory", "oil", "paths", "clusters", "btc"][i]];
+      $("#controls").hidden = i === 3;
+      $("aside").hidden = i !== 4 || d.custom || d.imported;
+      const detail = $("#detail");
+      detail.replaceChildren();
+      function heading(source, title, intro, note) {
+        $("#source").textContent = d.custom ? "Imported observations" : source;
+        $("h1").textContent = title;
+        $("#intro").textContent = intro;
+        $("#note").textContent = note;
+      }
+      if (i < 2) {
+        const eps = !i && !d.custom;
+        const unit = eps ? " USD" : " pp";
+        heading(
+          d.source,
+          i
+            ? d.custom
+              ? "Does tank fill predict oil returns?"
+              : "US crude inventories and WTI"
+            : "Factory heat and quarterly earnings",
+          d.custom
+            ? "Expanding regression against the historical mean using imported observations."
+            : i
+              ? "Compare year-over-year changes in US commercial crude stocks with later changes in monthly average WTI. Dates identify the outcome month."
+              : d.scenes +
+                " usable Landsat scenes over Burns Harbor across " +
+                d.quarters +
+                " quarters. The model uses local temperature differences to estimate company-wide diluted EPS.",
+          d.custom
+            ? "Each prior target must be known before the next row."
+            : i
+              ? "The small error difference offers little evidence of a useful signal. Revised monthly data and average prices make this a retrospective study."
+              : "Only seven holdouts. Seasonality, corporate changes and land cover can explain differences. Training excludes results filed after the forecast date.",
+        );
+        metrics([
+          ["Holdouts", d.labels.length],
+          ["Model MAE", fmt(d.mae) + unit],
+          ["Prior mean MAE", fmt(d.baseline_mae) + unit],
+          ["MAE reduction", fmt(d.baseline_mae - d.mae) + unit],
+        ]);
+        chart(
+          d.labels,
+          [d.actual, d.forecast, d.baseline],
+          ["Actual", "Forecast", "Prior mean"],
+          eps ? " USD" : i ? "%" : " pp",
+        );
+        if (i) {
+          detail.innerHTML =
+            '<section><img alt="Two Cushing tank roofs, upper right and lower left"><div><small>USDA NAIP · 15 Apr 2025</small><h3>Cushing tank shadows</h3><p>Adjust the brightness cutoff. These widths are separate from the inventory series.</p><output id="widths"></output><br></div></section>';
+          $("#detail img").src = "data:image/jpeg;base64," + d.photo;
+          [150, 175, 200].forEach((cut, j) => {
+            const b = document.createElement("button");
+            b.textContent = "Cutoff " + cut;
+            b.onclick = () => {
+              document
+                .querySelectorAll("#detail button")
+                .forEach((t) => t.setAttribute("aria-pressed", t === b));
+              $("#widths").textContent =
+                "Upper right " +
+                d.profiles[0][j] +
+                " px · Lower left " +
+                d.profiles[1][j] +
+                " px";
+            };
+            $("#detail section div").append(b);
+          });
+          document.querySelectorAll("#detail button")[1].click();
+        }
+      } else if (i === 2) {
+        heading(
+          d.symbol
+            ? d.symbol +
+                " · " +
+                d.start +
+                " to " +
+                d.end +
+                " · final year simulated"
+            : "Seeded simulation · " + d.seed,
+          d.paths.toLocaleString("en-US") + " simulated price paths",
+          "Start at " +
+            fmt(d.spot) +
+            " with " +
+            pct(d.drift) +
+            " annual drift and " +
+            pct(d.vol) +
+            " volatility. Grey lines show eight sample paths.",
+          "The lines show pointwise percentiles. The barrier counts a 20% drop from the initial price at any daily close. Theoretical mean " +
+            fmt(d.expected) +
+            ". Monte Carlo standard error " +
+            fmt(d.se) +
+            ".",
+        );
+        metrics([
+          ["Terminal mean", fmt(d.mean)],
+          ["Loss probability", pct(d.loss)],
+          ["Barrier hit", pct(d.breach)],
+          ["5th percentile", fmt(d.bands[1].at(-1))],
+        ]);
+        if (d.symbol)
+          detail.textContent =
+            "Resampling historical months produced a 90% range of $" +
+            fmt(d.empirical[0]) +
+            " to $" +
+            fmt(d.empirical[2]) +
+            ". The orange bars mark bins starting below the initial price.";
+        chart(
+          d.bands[0],
+          d.bands.slice(1),
+          ["P05", "Median", "P95"],
+          "",
+          d.sample,
+        );
+      } else if (i === 3) {
+        heading(
+          "Monthly history · 2005–2021",
+          "Portfolio concentration by cluster",
+          "The matrix shows training correlations. Each cluster gets the same capital, split by inverse volatility within the group.",
+          "The headline figures compare annualized volatility on the holdout before costs. The rolling test uses a separate window and includes trading costs.",
+        );
+        metrics([
+          ["Training rows", d.train],
+          ["Holdout rows", d.test],
+          ["Cluster volatility", pct(d.vol)],
+          ["Equal weight", pct(d.equal)],
+        ]);
+        $("#legend").textContent =
+          "Green shows positive correlation. Orange shows negative correlation.";
+        const table = document.createElement("table");
+        [
+          ["Asset", ...d.names, "Group", "Weight"],
+          ...d.names.map((name, k) => [
+            name,
+            ...d.matrix[k],
+            d.groups[k],
+            pct(d.weights[k]),
+          ]),
+        ].forEach((row, r) => {
+          const tr = table.insertRow();
+          row.forEach((v, j) => {
+            const c = tr.insertCell();
+            if (r && j && j <= d.names.length) {
+              c.textContent = fmt(v);
+              c.style.background =
+                "rgba(" +
+                (v >= 0 ? "4,109,93," : "207,92,37,") +
+                Math.abs(v) +
+                ")";
+              if (Math.abs(v) > 0.62) c.style.color = "white";
+            } else c.textContent = v;
+          });
+        });
+        $("#chart").replaceChildren(table);
+        detail.innerHTML =
+          "<h3>Rolling allocation after costs</h3><p>Both portfolios rebalance each period. The rolling model refits on " +
+          d.window +
+          " prior returns and charges " +
+          d.fee +
+          " basis points per dollar bought or sold. The matrix above uses the initial 70% split.</p>";
+        const comparison = document.createElement("table");
+        [
+          ["Portfolio", "Volatility", "Worst drawdown", "From $100"],
+          ...["Clusters", "Equal"].map((name, k) => [
+            name,
+            pct(d.rolling_vol[k]),
+            pct(d.max_dd[k]),
+            "$" + fmt(100 * d.wealth[k].at(-1)),
+          ]),
+        ].forEach((row) => {
+          const tr = comparison.insertRow();
+          row.forEach((v) => (tr.insertCell().textContent = v));
+        });
+        detail.style.overflow = "auto";
+        detail.append(comparison);
+      } else if (!d.custom) {
+        heading(
+          d.source,
+          d.imported
+            ? "Bitcoin volatility replay"
+            : "Bitcoin’s August 2024 selloff",
+          "Compare options-implied 30-day DVOL with trailing 24-hour realized volatility from BTC perpetual closes. Both are annualized. Drag the slider to inspect hour-by-hour pricing.",
+          "Peak DVOL close at " +
+            d.peak_time +
+            " UTC. Negative lag means volatility peaked before the lowest perpetual close. The two volatility measures have different horizons. This replay cannot identify causation or the full term structure.",
+        );
+        metrics([
+          ["Peak DVOL close", fmt(d.peak)],
+          ["Peak realized", fmt(Math.max(...d.realized)) + "%"],
+          ["Peak lag", d.lag + " h"],
+          ["Perp drawdown", fmt(d.drawdown) + "%"],
+        ]);
+        chart(d.labels, [d.dvol, d.realized], ["DVOL", "Realized"], "%");
+      } else {
+        heading(
+          "Imported ATM surface",
+          "How far does the shock travel?",
+          "Replay the 7, 30 and 90 day at-the-money implied volatilities. The curve inverts when 7-day IV exceeds 90-day IV.",
+          "Full-window statistics use the first peak of each series. Lags count observations from the 7-day peak. Timing alone cannot establish causation.",
+        );
+        metrics([
+          ["7D rise", fmt(d.move[0]) + " pp"],
+          ["30D lag", d.peak_lag[1]],
+          ["90D lag", d.peak_lag[2]],
+          ["Inversions", d.inverted + " / " + d.labels.length],
+        ]);
+        chart(d.labels, d.iv, ["7D", "30D", "90D"], "%");
+      }
+      companion(i, d, detail);
+      $("#save").onclick = () => {
+        const a = document.createElement("a");
+        a.download = "study-" + (i + 1) + ".json";
+        a.href = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                {
+                  study: tabs[i],
+                  source: $("#source").textContent,
+                  results: d,
+                },
+                null,
+                2,
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        );
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+    }
+    tabs.forEach((label, i) => {
+      const b = document.createElement("button");
+      b.setAttribute("aria-label", label);
+      b.innerHTML =
+        "<span>0" +
+        (i + 1) +
+        "</span><b>" +
+        label +
+        "</b><em>" +
+        ["Heat", "Oil", "Paths", "Clusters", "BTC options"][i] +
+        "</em>";
+      b.onclick = () => show(i);
+      $("nav").append(b);
+    });
+    const stages = [
+      ["Before Monday", 12],
+      ["August 5 selloff", 17],
+      ["By August 7", 7.5],
+    ];
+    let checkpoint = 0;
+    function update() {
+      const [name, value] = stages[checkpoint];
+      $("progress").value = value;
+      $("#skew").textContent =
+        name +
+        " · weekly put premium " +
+        (checkpoint === 2 ? "7–8" : value) +
+        " vol points";
+    }
+    $("#next").onclick = () => {
+      checkpoint = (checkpoint + 1) % 3;
+      update();
+    };
+    update();
+    show(0);
+  </script>
+</html>

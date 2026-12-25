@@ -2,6 +2,20 @@
 
 Five quantitative research projects inspired by [Dylan’s reel](https://www.instagram.com/reel/DhQDf9VtuZl/). Open **report.html** after downloading the repository to explore the saved run offline. Switch studies, scrub through observations, replay the volatility shock or export a study as JSON. No API keys, brokerage connections or network requests are needed.
 
+![Desktop preview of the earnings analysis](preview.png)
+
+## What the historical runs show
+
+| Study | Inputs | Result |
+| --- | --- | --- |
+| [Factory heat](factory.py) | 38 usable Landsat scenes and 13 quarterly EPS observations | Seven holdouts. Mean absolute error of $0.99 vs $1.08 per share for the expanding mean |
+| [Oil storage](tanks.py) | Two tank roofs in a USDA orthophoto, plus a separate national inventory series | 80 forecast errors. MAE of 8.35 vs 8.37 percentage points for the historical mean |
+| [Stock paths](paths.py) | 60 monthly MSFT returns ending December 2020 | Across 100,000 simulations the median was $295.30. The December 2021 adjusted close was $334.85 |
+| [Equity clusters](clusters.py) | Seven stocks from 2005 to 2021 | Annualized holdout volatility of 20.58% vs 19.70% for equal weighting. The rolling model also had higher risk |
+| [Bitcoin options](datasets.py) | Hourly Deribit DVOL and BTC perpetual closes | The peak hourly DVOL close of 77.37 preceded the lowest hourly perpetual close by six hours |
+
+Check [data provenance and timing](data/README.md) before interpreting these results. They are retrospective. No study demonstrates a profitable trading rule. The default path study simulates future prices using historical calibration. The other four dashboards use recorded observations.
+
 ## Reproduce the report
 
 Use Python 3.11 or 3.12 from the fieldlab directory. An isolated environment is recommended.
@@ -15,19 +29,19 @@ python run.py --spot 150 --drift 0.05 --vol 0.35 --days 126 --count 100000 --see
 
 The checked-in report used Python 3.12, NumPy 2.3.5, SciPy 1.17.0, Pillow 13.0.0 and Matplotlib 3.10.8. Running without --out replaces report.html. Keep reports generated from private inputs outside version control. JSON exports contain the displayed study data.
 
-| Study | Default observations | What the run found |
-| --- | --- | --- |
-| [Factory heat](factory.py) | 36 synthetic quarters | Holdout MAE of 2.29 percentage points vs 2.81 for the prior mean |
-| [Oil storage](tanks.py) | 52 synthetic tank images | Holdout MAE of 1.76 points vs 1.89 for the prior mean |
-| [Stock paths](paths.py) | 100,000 simulated years | Mean terminal price 107.17 vs theoretical 107.25. About 30.44% of paths touched 80 or below at a daily close |
-| [Stock clustering](clusters.py) | Seven stocks, 2015–2021 | Annualized volatility was 25.23% vs 21.22% for equal weighting over 25 holdout months |
-| [BTC options](crash.py) | Three reported skew checkpoints and a separate simulated IV shock | In the scenario, 30-day and 90-day IV peaked one and two observations after 7-day IV |
+### Optional browser verification
 
-The synthetic experiments demonstrate the measurement and evaluation pipeline. Their outcomes were generated with a relationship to the inputs. They cannot establish that the signals predict real earnings or oil returns.
+Install Playwright separately and run the acceptance test against the default report. To use a locally installed Chromium executable, set CHROMIUM_PATH to its absolute path.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python browser_check.py
+```
 
 ## Supply observations
 
-Use UTF-8 CSV files in ascending order with unique, consistently formatted ISO dates or UTC timestamps. Align each row to the time the signal was available. The reader checks ordering lexically. Standardize time zones before import. Use equal intervals for annualization and lag interpretation. Each option replaces only its own study.
+Use UTF-8 CSV files in ascending order with unique, consistently formatted ISO dates or UTC timestamps. Align each row to the time the signal was available. The reader parses ISO timestamps before checking chronological order. Standardize time zones before import. Use equal intervals for annualization and lag interpretation. Each option replaces only its own study. Use unsuffixed UTC timestamps or a zero offset.
 
 ```sh
 python run.py --factory heat.csv --oil storage.csv --returns returns.csv --periods 252 --groups 3 --btc iv.csv --out local.html
@@ -39,6 +53,8 @@ python run.py --factory heat.csv --oil storage.csv --returns returns.csv --perio
 | --oil | date,fill_pct,next_return_pct | Fill from 0 to 100 and subsequent simple percentage price change |
 | --returns | date,AAPL,MSFT,IBM,XRX | Replace names with your symbols. Use decimal returns, at least 12 rows and two assets. Supply 12 periods for monthly or 252 for trading days |
 | --btc | date,iv7,iv30,iv90 | At least three synchronized ATM implied volatility observations in annual percentage points. Enter 60 for 60% |
+| --prices | date,adjusted_close | At least 73 consecutive, positive monthly adjusted closes. This overrides the stock selection |
+| --event | hour_utc,dvol_close,perp_close | Consecutive hourly UTC bar starts. Use this instead of --btc for index-level replay |
 
 ### 01 · Factory activity
 
@@ -72,18 +88,29 @@ python run.py --oil storage.csv --out storage.html
 
 The estimator traces 15 parallel lines, requiring three consecutive bright pixels and at least ten usable lines. It reports the median width and median absolute deviation in fill fraction to standard error. Estimated empty height equals shadow length times the tangent of solar elevation. Inspect lighting, scale, roof offsets and occlusions manually. This geometry assumes a vertical cylinder and a roof that moves with the product. It does not apply to fixed roofs. One tank cannot represent national inventory.
 
-Both studies use [expanding least squares](signals.py) after eight training rows, with a historical mean benchmark. Use at least nine rows. Each prior outcome must be known before the next observation. These models assume non-overlapping horizons and don't infer release delays.
+For imported observations, both studies use [expanding least squares](signals.py) after eight training rows, with a historical mean benchmark. Use at least nine rows. Each prior outcome must be known before the next observation. These models assume non-overlapping horizons and don't infer release delays.
 
 ### 03 · Stock simulation
 
 The geometric Brownian motion update uses log drift (annual drift minus half variance) divided by 252 and a Gaussian shock scaled by annual volatility divided by the square root of 252. The simulation keeps current prices and running minima in memory and records up to 65 checkpoints. Percentile curves are cross-sectional at each checkpoint. They don't represent individual paths. This model excludes jumps and changes in volatility. Drift is an assumption, not a fitted forecast.
 
+For a historical calibration, use `python run.py --symbol AAPL --out apple.html` or supply --prices. The final 12 returns are withheld. The preceding 60 log returns determine annual volatility and drift. A second estimate resamples monthly log returns with replacement. The annual coverage check walks backwards in 12-month steps with a new five-year fit for each window. Manual --spot, --vol, --days or --drift selects a scenario instead. Unspecified scenario values default to 100, 25%, 252 and 7%, respectively.
+
 ### 04 · Equity clustering
 
-The default uses [Matplotlib’s Stocks.csv](https://github.com/matplotlib/matplotlib/blob/v3.10.8/lib/matplotlib/mpl-data/sample_data/Stocks.csv), attributed there to Yahoo Finance. It takes 84 monthly prices per stock and computes 83 returns. The first 58 estimate correlations, average-linkage groups using distance sqrt((1 − correlation)/2), and within-group inverse volatility weights. The remaining 25 compare two portfolios rebalanced each month without charges. Concentration in a small cluster can outweigh diversification benefits. The stock selection is retrospective and excludes delistings.
+The default uses [Matplotlib’s Stocks.csv](https://github.com/matplotlib/matplotlib/blob/v3.10.8/lib/matplotlib/mpl-data/sample_data/Stocks.csv). The first 142 of 203 monthly returns estimate correlations, average-linkage groups using distance sqrt((1 − correlation)/2), and within-group inverse volatility weights. The last 61 compare two constant-weight portfolios without costs.
+
+A second test fits each portfolio using at most five prior years, then measures the next period. Both start in cash. The fee is 10 basis points per dollar bought or sold, calculated on pre-fee equity, including the initial allocation. The model carries drifted weights forward before rebalancing. Change --fee or --groups to test sensitivity. Concentration in a small cluster can outweigh diversification benefits. Selection is retrospective and excludes delistings.
 
 ### 05 · Bitcoin options
 
-Use **Next checkpoint** for three observations of weekly put premium around August 5, 2024 from [Imran Lakha’s August 7 market review](https://insights.deribit.com/industry/crypto-rocked-by-volatility-surge/). The final bar uses 7.5 as the midpoint of the reported 7–8 range. This is a coarse historical replay.
+The default replay uses the hourly closing level of Deribit’s 30-day options volatility index and a trailing realized comparison. Use the slider or point at the chart to inspect a bar. The small price chart and headline statistics show the entire window. **Next checkpoint** displays three weekly put-premium observations from [Imran Lakha’s August 7 market review](https://insights.deribit.com/industry/crypto-rocked-by-volatility-surge/). The final bar uses 7.5 as the midpoint of 7–8.
 
-The separate replay slider shows a stylized ATM term structure. Import a historical options surface with --btc to replace the scenario. Use constant maturities and a common mark time. The spread is 7-day minus 90-day IV, and peak lags are relative to the first maximum in 7-day IV. A positive spread counts as an inversion. Peak detection uses the full event window and is retrospective. Neither chart establishes a causal transmission mechanism.
+Download another 2–30 completed UTC days with curl installed. The downloader rejects missing bars and existing output files.
+
+```sh
+python fetch_event.py 2024-08-01 2024-08-09 august.csv
+python run.py --event august.csv --out august.html
+```
+
+For term structure, supply --btc with synchronized constant-maturity ATM quotes. The spread is 7-day minus 90-day IV. Peak lags are relative to the first maximum in 7-day IV. One inversion is counted per positive-spread observation. Peak timing is retrospective. The default DVOL series alone cannot measure transmission across expiries.

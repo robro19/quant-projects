@@ -1,74 +1,140 @@
 """Build an offline report from demonstrations or replacement time series."""
+
 import argparse
 import csv
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
+
 import numpy as np
-import factory, tanks, paths, clusters, crash
+
+import clusters
+import crash
+import datasets
+import paths
+import tanks
 from signals import evaluate
 
 
 def read(path, columns=None):
-    with open(path, encoding='utf-8-sig', newline='') as f:
+    with open(path, encoding="utf-8-sig", newline="") as f:
         header, *rows = csv.reader(f)
-    if not header or header[0] != 'date' or (columns and header[1:] != columns):
+    if not header or header[0] != "date" or (columns and header[1:] != columns):
         raise ValueError(f"Expected date and {columns or 'asset names'}")
-    if len(set(header)) != len(header) or not all(re.fullmatch(r'[A-Za-z0-9_.^-]+', h) for h in header):
+    if len(set(header)) != len(header) or not all(
+        re.fullmatch(r"[A-Za-z0-9_.^-]+", h) for h in header
+    ):
         raise ValueError("Use distinct simple column names")
     if not rows or any(len(row) != len(header) for row in rows):
         raise ValueError("Empty or ragged input")
     dates = [row[0] for row in rows]
-    if any(not d for d in dates) or sorted(set(dates)) != dates:
+    stamps = [datetime.fromisoformat(d.replace("Z", "+00:00")) for d in dates]
+    if any(d.utcoffset() not in (None, timezone.utc.utcoffset(None)) for d in stamps):
+        raise ValueError("Use UTC dates")
+    times = [d.replace(tzinfo=None) for d in stamps]
+    if sorted(set(times)) != times:
         raise ValueError("Dates must be unique and increasing")
     return header[1:], dates, np.array([row[1:] for row in rows], float)
 
 
 def build(a):
     data = {}
-    for key, module, names in [('factory', factory, ['heat_c','surprise_pp']),
-                               ('oil', tanks, ['fill_pct','next_return_pct'])]:
+    for key, default, names in [
+        ("factory", datasets.earnings, ["heat_c", "surprise_pp"]),
+        ("oil", datasets.inventories, ["fill_pct", "next_return_pct"]),
+    ]:
         path = getattr(a, key)
         if path:
             _, labels, rows = read(path, names)
             x, y = rows.T
         else:
-            x, y = module.example(np.random.default_rng(a.seed))
-            labels = list(range(1, len(x)+1))
-        if key == 'oil' and not np.all((np.asarray(x)>=0) & (np.asarray(x)<=100)):
+            data[key] = default()
+            continue
+        if key == "oil" and not np.all((np.asarray(x) >= 0) & (np.asarray(x) <= 100)):
             raise ValueError("Fill outside 0 to 100")
-        data[key] = dict(evaluate(x, y), labels=labels[8:], signal=x[8:], custom=bool(path))
-    data['paths'] = dict(paths.simulate(a.spot, a.drift, a.vol, a.days, a.count, a.seed),
-                         spot=a.spot, drift=a.drift, vol=a.vol, seed=a.seed)
+        data[key] = dict(
+            evaluate(x, y), labels=labels[8:], signal=x[8:], custom=bool(path)
+        )
+    data["oil"].update(tanks.cushing())
+    manual = any(v is not None for v in [a.spot, a.drift, a.vol, a.days])
+    if a.prices and manual:
+        raise ValueError("Choose monthly calibration or manual parameters")
+    if a.prices:
+        _, months, px = read(a.prices, ["adjusted_close"])
+        ordinals = [int(d[:4]) * 12 + int(d[5:7]) for d in months]
+        if not np.all(np.diff(ordinals) == 1):
+            raise ValueError("Monthly calibration requires consecutive months")
+        data["paths"] = dict(
+            paths.calibrated(px[:, 0], a.seed, a.count),
+            symbol="Imported",
+            start=months[-73][:7],
+            end=months[-1][:7],
+        )
+    elif manual:
+        params = dict(
+            spot=a.spot if a.spot is not None else 100.0,
+            drift=a.drift if a.drift is not None else 0.07,
+            vol=a.vol if a.vol is not None else 0.25,
+            days=a.days if a.days is not None else 252,
+            seed=a.seed,
+        )
+        data["paths"] = dict(paths.simulate(**params, count=a.count), **params)
+    else:
+        symbols, prices, dates = clusters.prices()
+        if a.symbol not in symbols:
+            raise ValueError("Choose one of " + ", ".join(symbols))
+        data["paths"] = dict(
+            paths.calibrated(prices[:, symbols.index(a.symbol)], a.seed, a.count),
+            symbol=a.symbol,
+            start=dates[-73][:7],
+            end=dates[-1][:7],
+        )
     if a.returns:
-        names, _, r = read(a.returns)
+        names, labels, r = read(a.returns)
         if not a.periods:
             raise ValueError("Supply --periods for your returns")
     else:
         names, r = clusters.history()
-    data['clusters'] = dict(clusters.allocate(names, r, a.groups, a.periods if a.returns else 12),
-                            custom=bool(a.returns))
+        labels = list(clusters.prices()[2][1:])
+    data["clusters"] = dict(
+        clusters.rolling(names, r, a.groups, a.periods if a.returns else 12, a.fee),
+        dates=labels,
+        custom=bool(a.returns),
+    )
     if a.btc:
-        _, labels, iv = read(a.btc, ['iv7','iv30','iv90'])
+        _, labels, iv = read(a.btc, ["iv7", "iv30", "iv90"])
+        data["btc"] = dict(crash.replay(iv), labels=labels, custom=True)
     else:
-        iv = crash.SCENARIO
-        labels = list(range(1, len(iv)+1))
-    data['btc'] = dict(crash.replay(iv), labels=labels, custom=bool(a.btc))
+        data["btc"] = datasets.event(a.event) if a.event else datasets.event()
     return data
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('factory','oil','returns','btc'):
-        parser.add_argument('--'+name, type=Path)
-    for name, default in dict(spot=100., drift=.07, vol=.25, days=252, count=100000,
-                              groups=3, seed=19, periods=0).items():
-        parser.add_argument('--'+name, type=type(default), default=default)
-    parser.add_argument('--out', type=Path, default=Path('report.html'))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--event", type=Path)
+    mode.add_argument("--btc", type=Path)
+    for name in ("factory", "oil", "returns", "prices"):
+        parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--symbol", default="MSFT")
+    for name in ("spot", "drift", "vol", "days"):
+        parser.add_argument("--" + name, type=int if name == "days" else float)
+    for name, default in dict(
+        fee=10.0, count=100000, groups=3, seed=19, periods=0
+    ).items():
+        parser.add_argument("--" + name, type=type(default), default=default)
+    parser.add_argument("--out", type=Path, default=Path("report.html"))
     args = parser.parse_args()
-    payload = json.dumps(build(args), default=lambda x:x.tolist(), allow_nan=False)
-    template = Path(__file__).with_name('template.html').read_text(encoding='utf8')
-    if args.out.suffix != '.html' or args.out.resolve() == Path(__file__).with_name('template.html').resolve():
-        parser.error('Choose an HTML output distinct from the template')
-    args.out.write_text(template.replace('/*DATA*/', payload.replace('<', r'\u003c')), encoding='utf8')
+    payload = json.dumps(build(args), default=lambda x: x.tolist(), allow_nan=False)
+    template = Path(__file__).with_name("template.html").read_text(encoding="utf8")
+    if (
+        args.out.suffix != ".html"
+        or args.out.resolve() == Path(__file__).with_name("template.html").resolve()
+    ):
+        parser.error("Choose an HTML output distinct from the template")
+    args.out.write_text(
+        template.replace("__STUDY_DATA__", payload.replace("<", r"\u003c")),
+        encoding="utf8",
+    )
     print(args.out.resolve())
