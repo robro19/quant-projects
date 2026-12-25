@@ -60,6 +60,12 @@ def main(browser):
                 raise ValueError("Result file inventory changed")
             for name in expected:
                 equivalent(read(root / group / name), read(dest / group / name))
+        with (dest / "forecasts.json").open("w") as f:
+            subprocess.run(
+                [sys.executable, "forward.py"], cwd=dest, stdout=f, check=True
+            )
+        equivalent(read(root / "forecasts.json"), read(dest / "forecasts.json"))
+        shutil.copy(root / "forecasts.json", dest)
         run("transfer.py")
         equivalent(read(root / "transfer.json"), read(dest / "transfer.json"))
         # After numerical verification, render the exact published decimals.

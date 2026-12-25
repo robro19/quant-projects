@@ -144,6 +144,19 @@ def build(a):
             result["rows"] = [[row[0], row[1], *map(float, row[2:])] for row in reader]
             if len(result["rows"]) != result["n"]:
                 raise ValueError("Incomplete validation results")
+    archive = json.loads(Path(__file__).with_name("forecasts.json").read_text())
+    scored = {}
+    if a.outcomes:
+        from datetime import date
+        from settle import score
+
+        if (
+            not a.outcomes.is_dir()
+            or a.out.resolve() == Path(__file__).with_name("report.html").resolve()
+            or a.out.exists()
+        ):
+            raise ValueError("Supply an outcomes directory and a new --out HTML path")
+        scored = score(archive, a.outcomes, date.today())
     transfer = json.loads(Path(__file__).with_name("transfer.json").read_text())
     for name, keys in {
         "factory": ["heat"],
@@ -167,6 +180,9 @@ def build(a):
             continue
         if name == "clusters" and (a.groups != 3 or a.fee != 10):
             continue
+        study["batch"] = archive[name]
+        if name in scored:
+            study["settlement"] = scored[name]
         study["transfer"] = transfer[name]
         study["replications"] = {key: replications[key] for key in panels[name]}
         study["audit"] = {key: audit[key] for key in keys}
@@ -188,6 +204,7 @@ if __name__ == "__main__":
     ).items():
         parser.add_argument("--" + name, type=type(default), default=default)
     parser.add_argument("--out", type=Path, default=Path("report.html"))
+    parser.add_argument("--outcomes", type=Path)
     args = parser.parse_args()
     payload = json.dumps(build(args), default=lambda x: x.tolist(), allow_nan=False)
     template = Path(__file__).with_name("template.html").read_text(encoding="utf8")

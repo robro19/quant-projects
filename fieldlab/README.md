@@ -4,6 +4,10 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ![Desktop preview of the earnings analysis](preview.png)
 
+## Dated forecasts
+
+[December 25 forecast archive](FORECASTS.md) covers all five studies. Open **Forecasts** in each tab to inspect the three models and download CSV. Results stay pending until actual filings and price observations arrive. [Scoring instructions](FORECASTS.md#score-outcomes-when-available) explain how to generate a separate report.
+
 ## Out-of-sample results
 
 [Five new historical comparisons](TRANSFER.md) include 10,336 scored rows. Open **Compare models** in any study to switch years and benchmarks. The new tests use other markets and companies. Each study explains the limits of the comparison.

@@ -1,5 +1,6 @@
 """Optional Chromium acceptance test. Run after generating the default report."""
 
+import csv
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,20 @@ def check(browser, width):
     for i in range(5):
         page.locator("nav button").nth(i).click()
         assert page.locator(".metrics b").count() == 4
+        page.locator("#live summary").click()
+        n = [7, 1, 24, 24, 1][i]
+        assert page.locator("#live tbody tr").count() == n
+        assert len(page.locator("#live footer strong").inner_text().split(" · ")[1]) > 5
+        if width < 650:
+            page.get_by_label("Forecast model").select_option("0")
+            assert page.locator("#live th:visible").count() == 3
+        with page.expect_download() as output:
+            page.locator("#live button").click()
+        with output.value.path().open() as f:
+            records = list(csv.DictReader(f))
+            assert len(records) == n and all(not r["actual"] for r in records)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator("#live summary").click()
         if i == 3:
             assert page.locator("#chart tr").count() == 8
             assert page.locator("#detail tr").count() == 3

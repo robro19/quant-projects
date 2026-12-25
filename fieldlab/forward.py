@@ -136,6 +136,8 @@ def build():
 
     def add(key, target, cutoff, labels, values, rows):
         stats = summarize(key, rows)
+        if stats["periods"] < 12:
+            stats["ci"] = None
         book[key] = {
             "issued": ISSUE,
             "target": target,
