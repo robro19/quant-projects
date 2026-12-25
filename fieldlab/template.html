@@ -540,18 +540,21 @@
         gap: 2px;
       }
     }
-    #validation details {
+    #validation details,
+    #replication details {
       border-block: 1px solid var(--line);
       padding: 12px 0;
       margin-top: 18px;
     }
-    #validation summary {
+    #validation summary,
+    #replication summary {
       cursor: pointer;
       font-size: 14px;
       color: var(--accent);
       font-weight: 600;
     }
-    #validation details select {
+    #validation details select,
+    #replication details select {
       margin-top: 12px;
     }
     .ledger {
@@ -574,6 +577,89 @@
     }
     .ledger tbody tr:nth-child(even) {
       background: #f4f7f9;
+    }
+    #replication {
+      border-top: 2px solid var(--ink);
+      margin: 14px 0 30px;
+    }
+    #replication section {
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    #replication .row {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    #replication small {
+      font-size: 11px;
+      color: var(--sub);
+    }
+    .scoreboard {
+      margin: 18px 0;
+      max-width: 850px;
+    }
+    .scoreboard > div {
+      display: grid;
+      grid-template-columns: minmax(120px, 170px) 1fr 63px auto;
+      align-items: center;
+      gap: 12px;
+      min-height: 31px;
+    }
+    .scoreboard > div > div {
+      height: 9px;
+      background: #eef2f6;
+    }
+    .scoreboard > div > div > div {
+      height: 100%;
+      background: #93a9bb;
+    }
+    .scoreboard > div:last-child > div > div {
+      background: #1457a0;
+    }
+    .scoreboard b {
+      font: 600 14px var(--mono);
+      text-align: right;
+    }
+    .comparison {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: #f0f4f8;
+      padding: 12px;
+      margin: 0 0 14px;
+    }
+    .comparison p {
+      margin: 0;
+      font-size: 13px;
+    }
+    .comparison select {
+      background: white;
+      color: var(--ink);
+      font: inherit;
+      padding: 7px;
+      border: 1px solid var(--line);
+    }
+    @media (max-width: 700px) {
+      .comparison {
+        display: block;
+      }
+      .comparison p {
+        margin-top: 8px;
+      }
+      .scoreboard > div {
+        grid-template-columns: 112px minmax(0, 1fr) 55px;
+        gap: 7px;
+        font-size: 13px;
+      }
+      .scoreboard small {
+        grid-column: 1/4;
+        margin-bottom: 8px;
+      }
+      #replication td {
+        font-size: 10px;
+        padding: 6px 2px;
+      }
     }
   </style>
   <main>
@@ -614,6 +700,7 @@
       <div id="detail"></div>
     </div>
     <p id="note"></p>
+    <div id="replication"></div>
     <section id="validation"></section>
     <aside hidden>
       <h3>Historical checkpoints · August 2024</h3>
@@ -676,7 +763,7 @@
       const el = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent =
-        key === "clusters"
+        key === "clusters" || key === "allocation"
           ? "Monthly portfolio returns"
           : "Inspect individual predictions";
       el.append(summary);
@@ -701,7 +788,20 @@
         };
         const head = table.createTHead(),
           body = table.createTBody();
-        const returns = key === "clusters";
+        if (key === "bands") {
+          add(head, ["Month", "Return", ...r.models.map((m) => m + " range")]);
+          for (const row of [...rows].reverse())
+            add(body, [
+              row[0],
+              fmt(row[2]) + "%",
+              ...[3, 5, 7].map(
+                (j) => fmt(row[j]) + "% to " + fmt(row[j + 1]) + "%",
+              ),
+            ]);
+          box.replaceChildren(table);
+          return;
+        }
+        const returns = key === "clusters" || key === "allocation";
         const names = [r.models[0], r.models[1], r.models[r.chosen]];
         add(head, [
           "Date",
@@ -730,6 +830,120 @@
       return el;
     }
 
+    function replicate(d) {
+      const panel = $("#replication");
+      panel.replaceChildren();
+      panel.hidden = !d.replications;
+      if (!d.replications) return;
+      const labels = {
+        earlier:
+          "1990s stress test · Absolute weekly WTI movement error in dollars per barrel. The daily activity model uses observations through three Fridays before the target.",
+        mills:
+          "Three steel producers · Earnings error in dollars per share. Both regressions use identical histories. Only the third sees local heat.",
+        oil_move:
+          "Historical stress test · Weekly WTI price change in dollars per barrel. Both regressions use price history. Only the third sees commercial inventory.",
+        oil_risk:
+          "Historical stress test · Error in the size of a weekly WTI move, in dollars per barrel. This does not predict direction.",
+        bands:
+          "Separate 24-stock panel · A narrower 90% range scores better unless it misses. Each point beyond the range adds 20 penalty points.",
+        allocation:
+          "Separate 24-stock panel · Annualized risk of realized monthly returns after charging 10 basis points per dollar traded.",
+        stress:
+          "2022 stress test · Error in next-day Bitcoin volatility, measured in annualized volatility points.",
+      };
+      for (const [key, r] of Object.entries(d.replications)) {
+        const section = document.createElement("section");
+        const head = document.createElement("div");
+        head.className = "row";
+        head.innerHTML =
+          "<h2>" +
+          r.title +
+          "</h2><small>" +
+          r.count +
+          " observations · " +
+          r.start +
+          " to " +
+          r.end +
+          "</small>";
+        const info = document.createElement("p");
+        info.textContent = labels[key] + " Lower scores are better.";
+        section.append(head, info);
+        const board = document.createElement("div");
+        board.className = "scoreboard";
+        const top = Math.max(...r.scores) || 1;
+        r.models.forEach((name, i) => {
+          const item = document.createElement("div");
+          item.innerHTML =
+            "<span>" +
+            name +
+            '</span><div><div style="width:' +
+            (100 * r.scores[i]) / top +
+            '%"></div></div><b>' +
+            fmt(r.scores[i]) +
+            "</b>";
+          if (r.coverage)
+            item.innerHTML +=
+              "<small>" + pct(r.coverage[i]) + " covered</small>";
+          board.append(item);
+        });
+        section.append(board);
+        const ctrl = document.createElement("select");
+        ctrl.setAttribute("aria-label", "Compare " + r.title);
+        for (let j = 0; j < 2; j++)
+          ctrl.add(new Option("vs " + r.models[j], j));
+        ctrl.value = "1";
+        const verdict = document.createElement("p");
+        const box = document.createElement("div");
+        box.className = "comparison";
+        box.append(ctrl, verdict);
+        ctrl.onchange = () => {
+          const j = +ctrl.value,
+            diff = r.scores[j] - r.scores[2],
+            ci = r.intervals?.[j];
+          verdict.textContent =
+            r.models[2] +
+            " scored " +
+            Math.abs(diff).toFixed(3) +
+            " " +
+            r.unit +
+            (diff > 0 ? " lower. " : " higher. ") +
+            (ci
+              ? "95% block interval for the reduction: " +
+                ci[0].toFixed(3) +
+                " to " +
+                ci[1].toFixed(3) +
+                ". " +
+                (ci[0] <= 0 && ci[1] >= 0 ? "The gap is inconclusive." : "")
+              : "Too few dates for an interval.");
+        };
+        ctrl.onchange();
+        section.append(box);
+        if (r.firms) {
+          const matrix = document.createElement("table");
+          for (const row of [
+            ["Issuer", "Quarters", ...r.models],
+            ...Object.entries(r.firms).map(([s, o]) => [
+              s,
+              o.n,
+              ...o.scores.map(fmt),
+            ]),
+          ]) {
+            const line = matrix.insertRow();
+            row.forEach((value) => (line.insertCell().textContent = value));
+          }
+          section.append(matrix);
+        }
+        const link = document.createElement("a");
+        link.textContent = "Dated estimates and observations ↗";
+        link.href =
+          "https://github.com/robro19/quant-projects/blob/main/fieldlab/replications/" +
+          key +
+          ".csv";
+        section.append(ledger(key, { ...r, chosen: 2 }), link);
+        panel.append(section);
+      }
+    }
+
     function validation(i, d) {
       const target = $("#validation");
       target.replaceChildren();
@@ -750,7 +964,7 @@
       const tools = document.createElement("div"),
         body = document.createElement("div");
       tools.className = "row";
-      tools.innerHTML = "<h2>Out-of-sample tests</h2>";
+      tools.innerHTML = "<h2>Original out-of-sample tests</h2>";
       const selector = document.createElement("select");
       selector.setAttribute("aria-label", "Test target");
       for (const key of keys) selector.add(new Option(names[key], key));
@@ -1358,6 +1572,7 @@
       }
       companion(i, d, detail);
       validation(i, d);
+      replicate(d);
       $("#save").onclick = () => {
         const a = document.createElement("a");
         a.download = "study-" + (i + 1) + ".json";

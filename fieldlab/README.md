@@ -6,6 +6,8 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ## Out-of-sample results
 
+[Seven additional stress tests](REPLICATION.md) cover three steel producers, 24 new stocks, two earlier oil periods and Bitcoin in 2022. Each tab includes dated results and comparisons against two benchmarks. [Replay the stock tests from adjusted daily CSVs](REPLICATION.md#daily-csv-replay).
+
 [Read the nine forward tests](VALIDATION.md) or open the validation section of each tab. The original examples below cover older windows. Each tab now has a dated comparison of models on later observations, including the ones that lost to simpler benchmarks.
 
 - Bitcoin volatility error fell from 16.06 to 12.70 points over 669 days.
@@ -31,6 +33,8 @@ Use Python 3.11 or 3.12 from the fieldlab directory. An isolated environment is 
 ```sh
 python -m pip install -r requirements.txt
 python validate.py
+python replication.py
+python early_oil.py
 python -m unittest -v
 python run.py --out local.html
 python run.py --spot 150 --drift 0.05 --vol 0.35 --days 126 --count 100000 --seed 42 --out stress.html

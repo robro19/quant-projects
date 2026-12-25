@@ -109,6 +109,30 @@ def build(a):
         data["btc"] = datasets.event(a.event) if a.event else datasets.event()
     # Show the pinned backtests only with the corresponding bundled study.
     audit = json.loads((Path(__file__).parent / "results/summary.json").read_text())
+    replications = json.loads(
+        (Path(__file__).parent / "replications/summary.json").read_text()
+    )
+    replications["earlier"] = json.loads(
+        (Path(__file__).parent / "replications/earlier.json").read_text()
+    )
+    for key, study in replications.items():
+        with (Path(__file__).parent / "replications" / (key + ".csv")).open(
+            encoding="utf8"
+        ) as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            study["rows"] = [[row[0], row[1], *map(float, row[2:])] for row in reader]
+            if len(study["rows"]) != study["count"] or len(header) != (
+                9 if key == "bands" else 6
+            ):
+                raise ValueError("Incomplete independent tests. Rebuild results.")
+    panels = {
+        "factory": ["mills"],
+        "oil": ["oil_move", "oil_risk", "earlier"],
+        "paths": ["bands"],
+        "clusters": ["allocation"],
+        "btc": ["stress"],
+    }
     for key, result in audit.items():
         with (Path(__file__).parent / "results" / (key + ".csv")).open(
             encoding="utf8"
@@ -142,6 +166,7 @@ def build(a):
             continue
         if name == "clusters" and (a.groups != 3 or a.fee != 10):
             continue
+        study["replications"] = {key: replications[key] for key in panels[name]}
         study["audit"] = {key: audit[key] for key in keys}
     return data
 

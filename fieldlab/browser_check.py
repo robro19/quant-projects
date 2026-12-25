@@ -36,6 +36,18 @@ def check(browser, width):
             page.locator("#save").click()
         exported = json.loads(download.value.path().read_text())
         assert exported["results"]
+        repeats = exported["results"]["replications"]
+        assert len(repeats) == [1, 3, 1, 1, 1][i]
+        for n, repeat in enumerate(repeats.values()):
+            panel = page.locator("#replication section").nth(n)
+            assert panel.locator(".scoreboard b").count() == 3
+            panel.locator(".comparison select").select_option("0")
+            assert repeat["models"][2] in panel.locator(".comparison p").inner_text()
+            assert panel.locator("h2").inner_text() == repeat["title"]
+            panel.locator("summary").click()
+            panel.locator(".ledger tbody tr").last.wait_for()
+            assert panel.locator(".ledger tbody tr").count() > 0
+            panel.locator("summary").click()
         checks = exported["results"]["audit"]
         assert len(checks) == [1, 3, 3, 1, 1][i]
         for key, expected in checks.items():
@@ -49,10 +61,12 @@ def check(browser, width):
                 expected["scores"][expected["chosen"]], ".2f"
             )
             page.locator("#validation summary").click()
-            table = page.locator(".ledger tbody tr")
+            table = page.locator("#validation .ledger tbody tr")
             table.first.wait_for()
             if key in ("stock", "stock_size", "sector"):
-                page.locator('select[aria-label="Company"]').select_option(index=1)
+                page.locator('#validation select[aria-label="Company"]').select_option(
+                    index=1
+                )
             assert table.count() == expected["dates"]
             assert table.first.locator("td").first.inner_text() == expected["end"]
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
