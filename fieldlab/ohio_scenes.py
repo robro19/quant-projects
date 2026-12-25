@@ -14,7 +14,7 @@ from gary import crop
 SITES = [(-81.439369, 40.755388), (-81.396889, 40.778466)]
 
 
-def select(folder):
+def select(folder, early=False, fourth=False):
     features = {
         r["id"]: r
         for f in ("fair", "early")
@@ -26,13 +26,23 @@ def select(folder):
             continue
         d = r["properties"]["datetime"][:10]
         m = int(d[5:7])
-        if m > 9 or r["properties"]["eo:cloud_cover"] >= 35:
+        if early and m % 3 == 0:
+            continue
+        if (m > 9) != fourth or r["properties"]["eo:cloud_cover"] >= 35:
             continue
         groups.setdefault((d[:4], (m - 1) // 3), []).append(r)
     for key in sorted(groups):
-        yield from sorted(
+        chosen = set()
+        for item in sorted(
             groups[key], key=lambda r: (r["properties"]["eo:cloud_cover"], r["id"])
-        )[:2]
+        ):
+            day = item["properties"]["datetime"][:10]
+            if early and day in chosen:
+                continue
+            yield item
+            chosen.add(day if early else item["id"])
+            if len(chosen) == 2:
+                break
 
 
 def read_pair(item, token):
@@ -58,7 +68,7 @@ def read_pair(item, token):
     return result
 
 
-def main(folder):
+def main(folder, early=False, fourth=False):
     token = json.loads((folder / "access.json").read_text())["token"]
 
     def one(item):
@@ -70,7 +80,7 @@ def main(folder):
                 print(item["id"], type(e).__name__, flush=True)
         return path.exists()
 
-    items = list(select(folder))
+    items = list(select(folder, early, fourth))
     with ThreadPoolExecutor(10) as pool:
         flags = list(pool.map(one, items))
     print(sum(flags), len(items))
@@ -79,4 +89,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), "--early" in sys.argv, "--fourth" in sys.argv)
