@@ -497,6 +497,84 @@
         table-layout: auto;
       }
     }
+    #validation {
+      padding: 22px 0;
+      border-top: 2px solid var(--ink);
+      margin: 10px 0 24px;
+    }
+    #validation select {
+      font: inherit;
+      color: var(--ink);
+      padding: 7px;
+      background: white;
+      border: 1px solid var(--line);
+      max-width: 100%;
+    }
+    #validation .row {
+      flex-wrap: wrap;
+    }
+    #validation p {
+      font-size: 14px;
+    }
+    .auditgrid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 5%;
+      align-items: start;
+      margin-top: 14px;
+    }
+    .picked {
+      background: #e8f1ff;
+      font-weight: bold;
+      color: #134e8e;
+    }
+    @media (max-width: 750px) {
+      .auditgrid {
+        display: block;
+      }
+      #validation td {
+        font-size: 11px;
+        padding: 8px 3px;
+      }
+      #validation .row {
+        gap: 2px;
+      }
+    }
+    #validation details {
+      border-block: 1px solid var(--line);
+      padding: 12px 0;
+      margin-top: 18px;
+    }
+    #validation summary {
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #validation details select {
+      margin-top: 12px;
+    }
+    .ledger {
+      max-height: 300px;
+      overflow: auto;
+      margin-top: 10px;
+    }
+    .ledger thead {
+      position: sticky;
+      top: 0;
+      background: #eaf0f6;
+    }
+    .ledger tbody tr:first-child {
+      font-size: 12px;
+      color: var(--ink);
+      font-weight: 400;
+    }
+    .ledger td {
+      white-space: nowrap;
+    }
+    .ledger tbody tr:nth-child(even) {
+      background: #f4f7f9;
+    }
   </style>
   <main>
     <header>
@@ -536,6 +614,7 @@
       <div id="detail"></div>
     </div>
     <p id="note"></p>
+    <section id="validation"></section>
     <aside hidden>
       <h3>Historical checkpoints · August 2024</h3>
       <div class="row">
@@ -593,6 +672,191 @@
         $(".metrics").append(box);
       }
     }
+    function ledger(key, r) {
+      const el = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent =
+        key === "clusters"
+          ? "Monthly portfolio returns"
+          : "Inspect individual predictions";
+      el.append(summary);
+      const tickers = [...new Set(r.rows.map((row) => row[1]))];
+      const filter = document.createElement("select");
+      filter.setAttribute("aria-label", "Company");
+      if (tickers.length > 1) {
+        for (const ticker of tickers) filter.add(new Option(ticker, ticker));
+        el.append(filter);
+      }
+      const box = document.createElement("div");
+      box.className = "ledger";
+      el.append(box);
+      function fill() {
+        const rows = r.rows.filter(
+          (row) => !filter.value || row[1] === filter.value,
+        );
+        const table = document.createElement("table");
+        const add = (parent, cells) => {
+          const tr = parent.insertRow();
+          for (const text of cells) tr.insertCell().textContent = text;
+        };
+        const head = table.createTHead(),
+          body = table.createTBody();
+        const returns = key === "clusters";
+        const names = [r.models[0], r.models[1], r.models[r.chosen]];
+        add(head, [
+          "Date",
+          ...(returns ? [] : ["Actual"]),
+          ...names,
+          ...(returns ? [] : ["Abs. error"]),
+        ]);
+        for (const row of [...rows].reverse()) {
+          const y = row[2],
+            estimate = row[3 + r.chosen];
+          add(body, [
+            row[0],
+            ...(returns ? [] : [fmt(y)]),
+            fmt(row[3]),
+            fmt(row[4]),
+            fmt(estimate),
+            ...(returns ? [] : [fmt(Math.abs(y - estimate))]),
+          ]);
+        }
+        box.replaceChildren(table);
+      }
+      filter.onchange = fill;
+      el.ontoggle = () => {
+        if (el.open) fill();
+      };
+      return el;
+    }
+
+    function validation(i, d) {
+      const target = $("#validation");
+      target.replaceChildren();
+      target.hidden = !d.audit;
+      if (!d.audit) return;
+      const names = {
+        heat: "Diluted EPS",
+        oil: "Monthly WTI return",
+        weekly: "Weekly WTI change",
+        oil_size: "Weekly absolute move",
+        stock: "Monthly return",
+        stock_size: "Absolute monthly move",
+        sector: "12-stock volatility",
+        clusters: "Portfolio volatility",
+        btc: "Next-day realized volatility",
+      };
+      const keys = Object.keys(d.audit);
+      const tools = document.createElement("div"),
+        body = document.createElement("div");
+      tools.className = "row";
+      tools.innerHTML = "<h2>Out-of-sample tests</h2>";
+      const selector = document.createElement("select");
+      selector.setAttribute("aria-label", "Test target");
+      for (const key of keys) selector.add(new Option(names[key], key));
+      tools.append(selector);
+      target.append(tools, body);
+      function render() {
+        const key = selector.value,
+          r = d.audit[key],
+          k = r.chosen;
+        const gap = r.scores[0] - r.scores[k];
+        const interval = r.ci
+          ? "95% block interval for the reduction versus " +
+            r.models[0] +
+            ": " +
+            fmt(r.ci[0]) +
+            " to " +
+            fmt(r.ci[1]) +
+            " " +
+            r.unit +
+            "."
+          : "Too few dates to estimate a reliable interval.";
+        body.innerHTML =
+          "<p>" +
+          (key === "sector"
+            ? "Separate 12-stock panel · "
+            : key.startsWith("stock")
+              ? "Seven-stock panel · "
+              : key === "btc"
+                ? "Daily volatility · "
+                : "") +
+          r.start +
+          " to " +
+          r.end +
+          " · " +
+          r.n +
+          " observations over " +
+          r.dates +
+          " dates · " +
+          (key === "clusters"
+            ? "Annualized volatility after costs"
+            : "Mean absolute error") +
+          " (" +
+          r.unit +
+          "). Lower is better.</p>";
+        const wrap = document.createElement("div");
+        wrap.className = "auditgrid";
+        const t = document.createElement("table");
+        for (const [idx, row] of [
+          ["Model", "Development", "Holdout"],
+          ...r.models.map((m, j) => [m, fmt(r.dev[j]), fmt(r.scores[j])]),
+        ].entries()) {
+          const tr = t.insertRow();
+          if (idx === k + 1) tr.className = "picked";
+          row.forEach((x) => (tr.insertCell().textContent = x));
+        }
+        const note = document.createElement("div");
+        note.innerHTML =
+          "<small>Challenger selected on development data</small><h3>" +
+          r.models[k] +
+          "</h3><p>" +
+          fmt(Math.abs(gap)) +
+          " " +
+          r.unit +
+          (gap > 0 ? " lower" : " higher") +
+          " than " +
+          r.models[0] +
+          ". " +
+          interval +
+          "</p><p>" +
+          (r.ci && r.ci[0] > 0
+            ? "The estimated reduction stayed positive across the interval."
+            : r.ci && r.ci[1] < 0
+              ? "The reference performed better in this window."
+              : "The sample does not establish an improvement.") +
+          "</p>";
+        if (key === "stock")
+          note.insertAdjacentHTML(
+            "beforeend",
+            "<p>Realized coverage of the 90% interval: " +
+              pct(r.coverage) +
+              ".</p>",
+          );
+        const other = document.createElement("p");
+        other.textContent =
+          "Against " +
+          r.models[1] +
+          ", the selected model scored " +
+          fmt(Math.abs(r.scores[1] - r.scores[k])) +
+          " " +
+          r.unit +
+          (r.scores[k] < r.scores[1] ? " lower." : " higher.");
+        note.append(other);
+        const a = document.createElement("a");
+        a.href =
+          "https://github.com/robro19/quant-projects/blob/main/fieldlab/results/" +
+          key +
+          ".csv";
+        a.textContent = "Inspect dated results ↗";
+        note.append(a);
+        wrap.append(t, note);
+        body.append(wrap, ledger(key, r));
+      }
+      selector.onchange = render;
+      render();
+    }
+
     function companion(i, d, detail) {
       $("#plotTitle").textContent = [
         "Quarterly earnings per share",
@@ -1093,6 +1357,7 @@
         chart(d.labels, d.iv, ["7D", "30D", "90D"], "%");
       }
       companion(i, d, detail);
+      validation(i, d);
       $("#save").onclick = () => {
         const a = document.createElement("a");
         a.download = "study-" + (i + 1) + ".json";

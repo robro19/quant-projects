@@ -4,7 +4,15 @@ Five quantitative research projects inspired by [Dylan’s reel](https://www.ins
 
 ![Desktop preview of the earnings analysis](preview.png)
 
-## What the historical runs show
+## Out-of-sample results
+
+[Read the nine forward tests](VALIDATION.md) or open the validation section of each tab. The original examples below cover older windows. Each tab now has a dated comparison of models on later observations, including the ones that lost to simpler benchmarks.
+
+- Bitcoin volatility error fell from 16.06 to 12.70 points over 669 days.
+- The lower-risk allocation measured 19.38% annualized volatility after costs versus 24.48% for equal weighting over 35 months.
+- The stock-return challenger lost to the original GBM median. Oil direction and earnings evidence remain limited.
+
+## Original historical examples
 
 | Study | Inputs | Result |
 | --- | --- | --- |
@@ -22,6 +30,7 @@ Use Python 3.11 or 3.12 from the fieldlab directory. An isolated environment is 
 
 ```sh
 python -m pip install -r requirements.txt
+python validate.py
 python -m unittest -v
 python run.py --out local.html
 python run.py --spot 150 --drift 0.05 --vol 0.35 --days 126 --count 100000 --seed 42 --out stress.html

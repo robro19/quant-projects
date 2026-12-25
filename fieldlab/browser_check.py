@@ -36,6 +36,26 @@ def check(browser, width):
             page.locator("#save").click()
         exported = json.loads(download.value.path().read_text())
         assert exported["results"]
+        checks = exported["results"]["audit"]
+        assert len(checks) == [1, 3, 3, 1, 1][i]
+        for key, expected in checks.items():
+            page.get_by_label("Test target").select_option(key)
+            assert (
+                page.locator(".picked td").first.inner_text()
+                == expected["models"][expected["chosen"]]
+            )
+            assert page.locator(".auditgrid tr").count() == len(expected["models"]) + 1
+            assert page.locator(".picked td").last.inner_text() == format(
+                expected["scores"][expected["chosen"]], ".2f"
+            )
+            page.locator("#validation summary").click()
+            table = page.locator(".ledger tbody tr")
+            table.first.wait_for()
+            if key in ("stock", "stock_size", "sector"):
+                page.locator('select[aria-label="Company"]').select_option(index=1)
+            assert table.count() == expected["dates"]
+            assert table.first.locator("td").first.inner_text() == expected["end"]
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert "NaN" not in page.locator("main").inner_text()
     assert not errors, errors

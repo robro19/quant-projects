@@ -107,6 +107,42 @@ def build(a):
         data["btc"] = dict(crash.replay(iv), labels=labels, custom=True)
     else:
         data["btc"] = datasets.event(a.event) if a.event else datasets.event()
+    # Show the pinned backtests only with the corresponding bundled study.
+    audit = json.loads((Path(__file__).parent / "results/summary.json").read_text())
+    for key, result in audit.items():
+        with (Path(__file__).parent / "results" / (key + ".csv")).open(
+            encoding="utf8"
+        ) as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            if header[3:] != result["models"]:
+                raise ValueError("Validation columns changed. Rebuild results.")
+            result["rows"] = [[row[0], row[1], *map(float, row[2:])] for row in reader]
+            if len(result["rows"]) != result["n"]:
+                raise ValueError("Incomplete validation results")
+    for name, keys in {
+        "factory": ["heat"],
+        "oil": ["oil", "weekly", "oil_size"],
+        "paths": ["stock", "stock_size", "sector"],
+        "clusters": ["clusters"],
+        "btc": ["btc"],
+    }.items():
+        study = data[name]
+        if study.get("custom") or study.get("imported"):
+            continue
+        if name == "paths" and study.get("symbol") not in (
+            "MSFT",
+            "IBM",
+            "AAPL",
+            "XRX",
+            "AMZN",
+            "GOOGL",
+            "ADBE",
+        ):
+            continue
+        if name == "clusters" and (a.groups != 3 or a.fee != 10):
+            continue
+        study["audit"] = {key: audit[key] for key in keys}
     return data
 
 
