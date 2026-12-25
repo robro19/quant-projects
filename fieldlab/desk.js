@@ -1,7 +1,11 @@
 // Pure time-ordered forecast functions. Units are listed in DESK.md.
 const sum = (a) => a.reduce((x, y) => x + y, 0),
   avg = (a) => sum(a) / a.length;
-const dot = (a, b) => sum(a.map((v, i) => v * b[i]));
+function dot(a, b) {
+  let v = 0;
+  for (let j = 0; j < a.length; j++) v += a[j] * b[j];
+  return v;
+}
 const sd = (a, dd = 1) => {
   let m = avg(a);
   return Math.sqrt(sum(a.map((v) => (v - m) ** 2)) / (a.length - dd));
@@ -51,8 +55,10 @@ const headers = [
 ];
 function parse(text, k, today) {
   const lines = text.trim().split(/\r?\n/);
+  const header = lines.shift(),
+    grouped = k === 2 && header === headers[2] + ",sector";
   ensure(
-    lines.shift() === headers[k],
+    grouped || header === headers[k],
     "Use the exact columns in the sample file.",
   );
   ensure(
@@ -64,7 +70,7 @@ function parse(text, k, today) {
   for (const line of lines) {
     let fields = line.split(",").map((s) => s.trim());
     ensure(
-      fields.length === headers[k].split(",").length,
+      fields.length === header.split(",").length,
       "Check the column count.",
     );
     let [d, n, x, y, acc] = fields;
@@ -81,7 +87,12 @@ function parse(text, k, today) {
         month(d, 0) < today.slice(0, 7) && number(x) > -100 && number(y) > 0,
         "Use closed months with valid returns and positive volatility.",
       );
-      data.push([d, n, +x, +y]);
+      if (grouped)
+        ensure(
+          /^[A-Za-z][A-Za-z0-9 &.-]{0,31}$/.test(acc),
+          "Check sector labels.",
+        );
+      data.push(grouped ? [d, n, +x, +y, acc] : [d, n, +x, +y]);
       continue;
     }
     ensure(day(d) < today, "Use completed dates only.");
@@ -258,7 +269,17 @@ function matrix(rows) {
     R.push(g.map((r) => r[2] / 100));
     V.push(g.map((r) => r[3] / 100));
   });
-  return { names, dates, R, V };
+  let sectors;
+  if (rows[0].length === 5) {
+    const mapping = new Map(rows.map((r) => [r[1], r[4]]));
+    ensure(
+      rows.every((r) => mapping.get(r[1]) === r[4]),
+      "Sector changed for a company.",
+    );
+    sectors = names.map((n) => mapping.get(n));
+    ensure(new Set(sectors).size >= 2, "Supply two or more sectors.");
+  }
+  return { names, dates, R, V, sectors };
 }
 function ranges(panel) {
   const { names, dates, R, V } = panel,
@@ -300,7 +321,9 @@ function project(v, cap) {
     hi = Math.max(...v);
   for (let j = 0; j < 50; j++) {
     const mid = (lo + hi) / 2;
-    if (sum(v.map((x) => clip(x - mid, 0, cap))) > 1) lo = mid;
+    let size = 0;
+    for (let i = 0; i < v.length; i++) size += clip(v[i] - mid, 0, cap);
+    if (size > 1) lo = mid;
     else hi = mid;
   }
   return v.map((x) => clip(x - hi, 0, cap));
@@ -313,28 +336,68 @@ function minRisk(r, cap) {
   const cov = z.map((c, j) => z.map((b, k) => dot(c, b) * (j === k ? 1 : 0.8)));
   const bound = Math.max(...cov.map((a) => sum(a.map(Math.abs))));
   ensure(bound > 0, "Zero covariance in training window.");
-  let w = z.map(() => 1 / z.length);
-  for (let j = 0; j < 3000; j++) {
-    const next = project(
-      w.map((x, i) => x - dot(cov[i], w) / bound),
+  // Diagonal shrinkage supplies a lower eigenvalue bound for acceleration.
+  const floor = 0.2 * Math.min(...cov.map((row, i) => row[i]));
+  const beta =
+    (Math.sqrt(bound) - Math.sqrt(floor)) /
+    (Math.sqrt(bound) + Math.sqrt(floor));
+  const step = (x) =>
+    project(
+      x.map((v, i) => v - dot(cov[i], x) / bound),
       cap,
     );
-    if (Math.max(...next.map((x, i) => Math.abs(x - w[i]))) < 1e-8) return next;
+  let w = z.map(() => 1 / z.length),
+    y = w;
+  for (let j = 0; j < 5000; j++) {
+    const next = step(y);
+    const momentum = w.length >= 30 || j >= 2999 ? beta : 0;
+    const tol = momentum ? 1e-10 : 1e-8;
+    if (
+      next.every((x, i) => Math.abs(x - w[i]) < tol) &&
+      (!momentum || step(next).every((x, i) => Math.abs(x - next[i]) < tol))
+    )
+      return next;
+    y = next.map((x, i) => x + momentum * (x - w[i]));
     w = next;
   }
   throw Error("Allocation failed to converge.");
 }
-function portfolio(panel, fee = 10) {
+function balance(train, sectors) {
+  const vol = cols(train).map((x) => sd(x));
+  ensure(
+    vol.every((v) => v > 1e-12),
+    "Sector model needs nonconstant returns.",
+  );
+  const groups = new Set(sectors),
+    result = vol.map(() => 0);
+  for (const group of groups) {
+    const ix = sectors.flatMap((g, i) => (g === group ? [i] : []));
+    const inverse = ix.map((i) => 1 / vol[i]),
+      mean = avg(inverse);
+    const tilt = inverse.map((v) => v / mean - 1);
+    const bound = Math.max(1, 2 * Math.max(...tilt.map(Math.abs)));
+    ix.forEach((i, j) => {
+      result[i] = (1 + tilt[j] / bound) / ix.length / groups.size;
+    });
+  }
+  return result;
+}
+function portfolio(panel, fee = 10, existing = null) {
   const { names, dates, R } = panel,
     out = [];
-  let previous = Array.from({ length: 3 }, () => names.map(() => 0));
+  let previous = Array.from({ length: panel.sectors ? 4 : 3 }, () =>
+    names.map(() => 0),
+  );
   for (let t = 24; t <= R.length; t++) {
     const train = R.slice(t - 24, t);
-    const w = [
-      names.map(() => 1 / names.length),
-      minRisk(train, 0.3),
-      minRisk(train, 0.15),
-    ];
+    const w = existing
+      ? existing[t - 24].w
+      : [
+          names.map(() => 1 / names.length),
+          minRisk(train, 0.3),
+          minRisk(train, 0.15),
+        ];
+    if (!existing && panel.sectors) w.push(balance(train, panel.sectors));
     const turnover = w.map((v, j) =>
       sum(v.map((x, k) => Math.abs(x - previous[j][k]))),
     );

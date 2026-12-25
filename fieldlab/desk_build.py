@@ -25,8 +25,16 @@ def inputs():
     ]
 
 
+def sector_csv():
+    source = json.loads((ROOT / "data/lead.json").read_text())
+    labels = {n: k for k, g in source["groups"].items() for n in g}
+    return "month,symbol,return_pct,vol_pct,sector\n" + "\n".join(
+        ",".join(map(str, [*r, labels[r[1]]])) for r in source["stocks"]
+    )
+
+
 if __name__ == "__main__":
-    raw = json.dumps(inputs(), allow_nan=False).replace("<", r"\u003c")
+    raw = json.dumps(inputs() + [sector_csv()], allow_nan=False).replace("<", r"\u003c")
     page = (
         (ROOT / "desk_template.html")
         .read_text()

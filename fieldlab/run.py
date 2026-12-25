@@ -150,6 +150,9 @@ def build(a):
     )
     for study, key in zip(external["factory"], ["eps", "gross_margin"], strict=True):
         study["sensitivity"] = sensitivity[key]
+    lead = json.loads(Path(__file__).with_name("lead.json").read_text())
+    for key, studies in lead.items():
+        external[key].extend(studies)
     challenge = json.loads(Path(__file__).with_name("challenge.json").read_text())
     diagnostics = json.loads(Path(__file__).with_name("diagnostics.json").read_text())
     archive = json.loads(Path(__file__).with_name("forecasts.json").read_text())

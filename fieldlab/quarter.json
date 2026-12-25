@@ -1,0 +1,30 @@
+{
+  "issued": "2026-12-25",
+  "target": "2026-12-31",
+  "issuer": "MTUS",
+  "models": [
+    "Last report",
+    "History + prices",
+    "Early heat"
+  ],
+  "sales_millions": [
+    337.2,
+    330.3106857548791,
+    330.4763585607671
+  ],
+  "gross_margin_pct": [
+    10.765124555160142,
+    8.674283928326911,
+    8.617938707254067
+  ],
+  "thermal": {
+    "scenes": 2,
+    "sites": [
+      4.203310095,
+      3.86407161
+    ],
+    "signal": 0.5797816425000002,
+    "years": 11
+  },
+  "status": "pending"
+}

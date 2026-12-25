@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 
 from desk_sources import prices
-from ohio_scenes import select
 
 ROOT = Path(__file__).resolve().parent
 GROUPS = {
@@ -23,7 +22,7 @@ GROUPS = {
 }
 
 
-def reports(raw):
+def reports(raw, through="2026-09-30", as_of="2026-12-24"):
     if raw["cik"] != 1598428:
         raise ValueError("Incorrect issuer")
     facts = {}
@@ -35,8 +34,8 @@ def reports(raw):
         for r in raw["facts"]["us-gaap"][tag]["units"]["USD"]:
             if (
                 r["form"] not in ("10-Q", "10-K")
-                or not "2014" <= r["end"] <= "2026-09-30"
-                or r["filed"] > "2026-12-24"
+                or not "2014" <= r["end"] <= through
+                or r["filed"] > as_of
             ):
                 continue
             if (
@@ -64,7 +63,7 @@ def reports(raw):
             ("10-01", "12-31"),
         ]:
             d = f"{year}-{end}"
-            if d > "2026-09-30":
+            if d > through:
                 continue
             if end == "12-31":
                 annual = periods.get((f"{year}-01-01", d, "10-K"))
@@ -130,6 +129,8 @@ def west(path, national):
 
 
 def collect(raw, market):
+    from ohio_scenes import select
+
     base = json.loads((ROOT / "data/external.json").read_text())
     sc = []
     for fourth in (False, True):

@@ -1935,6 +1935,10 @@
       <output></output>`;
       $("#transfer").append(root);
       const readings = document.createElement("div");
+      if (t.early || t.exposure) {
+        readings.className = "thermal";
+        root.append(readings);
+      }
       if (t.thermal) {
         readings.className = "thermal";
         readings.setAttribute("aria-label", "Satellite measurements");
@@ -1975,13 +1979,18 @@
         cursor.setAttribute("x1", x(j));
         cursor.setAttribute("x2", x(j));
         out.innerHTML = `<strong>${r[0]}</strong><span style="border-color:#155da0">${observed} ${fmt(r[1])}</span><span style="border-color:#b6501d">${t.models[k]} ${fmt(r[k + 2])}</span>`;
-        if (t.thermal) {
-          const quarter = t.thermal[r[0].slice(0, 10)];
+        if (t.exposure) {
+          const snapshot = t.exposure.find(x => x.date === r[0]);
+          readings.innerHTML = ["Effective holdings", "Largest holding", "Turnover"].map((label, index) =>
+            `<div><small>${label}</small><b>${[fmt(snapshot.effective[k]), fmt(snapshot.largest[k])+"%", fmt(snapshot.turnover[k])+"%"][index]}</b></div>`).join("");
+        }
+        if (t.thermal || t.early) {
+          const quarter = (t.thermal || t.early)[r[0].slice(0, 10)];
           const gain = Math.abs(r[1] - r[3]) - Math.abs(r[1] - r[4]);
           const delta = v => (v > 0 ? "+" : "") + v.toFixed(2) + " °C";
           readings.innerHTML = ["Faircrest", "Harrison", "Seasonal anomaly"]
             .map((name, n) => `<div><small>${name}</small><b>${delta(n === 2 ? quarter.signal : quarter.sites[n])}</b></div>`)
-            .join("") + `<p>${quarter.scenes} paired scene${quarter.scenes === 1 ? "" : "s"} · Site temperatures relative to nearby ground. The anomaly uses ${quarter.years} prior matching quarter${quarter.years === 1 ? "" : "s"}.</p><p>Adding heat ${Math.abs(gain) < 0.0005 ? "left the error unchanged to three decimals" : (gain > 0 ? "reduced" : "increased") + " absolute error by " + Math.abs(gain).toFixed(3) + (t.unit === "USD per share" ? " USD per share" : " percentage points")}.</p>`;
+            .join("") + `<p>${quarter.scenes} paired scene${quarter.scenes === 1 ? "" : "s"} · Site temperatures relative to nearby ground. The anomaly uses ${quarter.years} prior matching quarter${quarter.years === 1 ? "" : "s"}.</p><p>Adding heat ${Math.abs(gain) < 0.0005 ? "left the error unchanged to three decimals" : (gain > 0 ? "reduced" : "increased") + " absolute error by " + Math.abs(gain).toFixed(3) + (t.unit === "USD per share" ? " USD per share" : t.unit === "USD millions" ? " million USD" : " percentage points")}.</p>`;
         }
         range.setAttribute("aria-valuetext", out.innerText);
       }

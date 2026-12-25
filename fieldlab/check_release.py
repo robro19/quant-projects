@@ -49,6 +49,7 @@ def main(browser):
             subprocess.run([sys.executable, *args], cwd=dest, check=True)
 
         shutil.copy(root / "outcomes.js", dest)
+        shutil.copy(root / "quarter.json", dest)
         with (dest / "heat_sensitivity.json").open("w") as f:
             subprocess.run(
                 [sys.executable, "heat_sensitivity.py"], cwd=dest, stdout=f, check=True
@@ -57,6 +58,10 @@ def main(browser):
             read(root / "heat_sensitivity.json"), read(dest / "heat_sensitivity.json")
         )
         shutil.copy(root / "heat_sensitivity.json", dest)
+        with (dest / "lead.json").open("w") as f:
+            subprocess.run([sys.executable, "lead.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "lead.json"), read(dest / "lead.json"))
+        shutil.copy(root / "lead.json", dest)
         with (dest / "external.json").open("w") as f:
             subprocess.run(
                 [sys.executable, "external.py"], cwd=dest, stdout=f, check=True

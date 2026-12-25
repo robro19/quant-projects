@@ -62,6 +62,16 @@ let section = 0,
   seq = [],
   past = [],
   revealed = false;
+const methods = () =>
+  section === 3 && engine.sectors
+    ? [...cfg[3][3], "Sector limits"]
+    : cfg[section][3];
+const inputName = () =>
+  sources[sourceId()] === seed[4]
+    ? "five sectors"
+    : sources[sourceId()] === seed[sourceId()]
+      ? "bundled"
+      : "local";
 const sourceId = () => [0, 1, 2, 2, 3][section];
 function download(file, txt, type) {
   const a = document.createElement("a");
@@ -119,14 +129,27 @@ function activate(idx, replace = false) {
   $("nav").scrollLeft = active.offsetLeft - $("nav").offsetLeft - 12;
   $("h1").textContent = title;
   $("#plotLabel").textContent = plot;
-  $("#format").textContent = format;
-  $("#explain").textContent = explain;
+  $("#sectors").hidden = id !== 2;
+  $("#format").textContent =
+    format +
+    (id === 2
+      ? " Load 40 stocks to try five sectors, or add a sector column to the example. Use one fixed label per company. This replaces both equity views."
+      : "");
+  $("#explain").textContent =
+    explain +
+    (section === 3 && engine.sectors
+      ? " Sector limits split capital equally across sectors. Each stock receives 50% to 150% of its sector’s equal share based on inverse volatility. A single-stock sector gets its full budget."
+      : "");
   $("#source").textContent =
-    (sources[id] === seed[id] ? src : "Local CSV") +
+    (inputName() === "five sectors"
+      ? "Five sectors"
+      : sources[id] === seed[id]
+        ? src
+        : "Local CSV") +
     "   /   " +
     String(idx + 1).padStart(2, "0");
-  $("#method").replaceChildren(...models.map((m) => new Option(m)));
-  $("#method").selectedIndex = defaultModel;
+  $("#method").replaceChildren(...methods().map((m) => new Option(m)));
+  $("#method").selectedIndex = idx === 3 && engine.sectors ? 3 : defaultModel;
   $("#company").hidden = ![0, 2].includes(idx);
   $("#friction").hidden = $("#holdings").hidden = idx !== 3;
   $("#ticker").replaceChildren(
@@ -277,7 +300,7 @@ function show() {
     band = section === 2,
     end = t === seq.length - 1;
   past = seq.slice(0, t).filter((r) => section !== 0 || r.filed <= a.cut);
-  const names = cfg[section][3],
+  const names = methods(),
     headline = $("#headline"),
     stat = [],
     pred = a.p?.[j];
@@ -315,10 +338,25 @@ function show() {
       ["Turnover", pct(a.turnover[j] * 100)],
       ["Estimated cost", fmt(a.turnover[j] * engine.fee, 1) + " bps"],
     );
+    $("#sectorTotals").hidden = !engine.sectors;
+    if (engine.sectors) {
+      $("#sectorTotals").innerHTML = table(
+        ["Sector", ...names],
+        [...new Set(engine.sectors)]
+          .sort()
+          .map((g) => [
+            g,
+            ...a.w.map((v) =>
+              pct(100 * sum(v.filter((_, i) => engine.sectors[i] === g))),
+            ),
+          ]),
+      );
+    }
     $("#weights").innerHTML = table(
-      ["Company", ...names],
+      ["Company", ...(engine.sectors ? ["Sector"] : []), ...names],
       pairs.map(([s]) => [
         s,
+        ...(engine.sectors ? [engine.sectors[engine.names.indexOf(s)]] : []),
         ...a.w.map((weights) => pct(100 * weights[engine.names.indexOf(s)])),
       ]),
     );
@@ -459,17 +497,23 @@ $("#method").onchange = show;
 $("#ticker").onchange = () => update(section === 0);
 $("#fee").onchange = () => {
   engine.fee = +$("#fee").value;
-  engine.plans = portfolio(engine, engine.fee);
+  engine.plans = portfolio(engine, engine.fee, engine.plans);
   update(false);
 };
 $("#load").onclick = () => {
   $("#sources").hidden = !$("#sources").hidden;
   $("#load").setAttribute("aria-expanded", !$("#sources").hidden);
 };
+$("#sectors").onclick = () => {
+  const parsed = prepare(2, seed[4]);
+  memo.set(2, parsed);
+  sources[2] = seed[4];
+  activate(section, true);
+};
 $("#sample").onclick = () =>
   download(
     ["filings", "cushing", "stocks", "bitcoin"][sourceId()] + ".csv",
-    seed[sourceId()],
+    inputName() === "five sectors" ? seed[4] : seed[sourceId()],
     "text/csv",
   );
 $("#open").onclick = () => $("#upload").click();
@@ -500,8 +544,9 @@ $("#save").onclick = () => {
   const { y, net, filed, ...point } = seq[at()];
   const payload = {
     project: cfg[section][0],
-    models: cfg[section][3],
-    input: sources[sourceId()] === seed[sourceId()] ? "bundled" : "local",
+    models: methods(),
+    sectors: section === 3 ? engine.sectors : undefined,
+    input: inputName(),
     ticker: [0, 2].includes(section) ? $("#ticker").value : undefined,
     symbols: section === 3 ? engine.names : undefined,
     cost_bps: section === 3 ? engine.fee : undefined,

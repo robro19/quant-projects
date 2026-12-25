@@ -16,20 +16,24 @@ from research import minimum_variance, ridge
 ROOT = Path(__file__).resolve().parent
 
 
-def mills(data, margin):
+def mills(data, margin, target=None):
     if any(int(s[1][5:7]) % 3 == 0 for s in data["scenes"]):
         raise ValueError("Image past cutoff")
     obs = thermal(data)
     history = []
     examples = []
     out = []
-    for d, f, _, sales, gross, _nine in data["reports"]:
-        if not d < f or (history and history[-1][0] >= d) or sales <= 0:
-            raise ValueError("Invalid quarter")
+    reports = [r for r in data["reports"] if not target or r[0] < target]
+    for row in [*reports, *([None] if target else [])]:
+        d = target if row is None else row[0]
         cutoff = d[:7] + "-01"
         known = [r for r in history if r[1] < cutoff]
-        actual = 100 * gross / sales if margin else sales / 1e6
-        history.append((d, f, actual))
+        if row is not None:
+            d, f, _, sales, gross, _nine = row
+            if d >= f or (history and history[-1][0] >= d) or sales <= 0:
+                raise ValueError("Invalid quarter")
+            actual = 100 * gross / sales if margin else sales / 1e6
+            history.append((d, f, actual))
         if len(known) < 4 or d[:7] not in obs:
             continue
         last = known[-1][2]
@@ -63,8 +67,13 @@ def mills(data, margin):
                 )
                 for k in (5, 6)
             ]
+            if row is None:
+                return [last, *preds]
             out.append((d, "MTUS", actual, last, *preds))
-        examples.append((f, features, actual - last))
+        if row is not None:
+            examples.append((f, features, actual - last))
+    if target:
+        raise ValueError("Insufficient prior history or no usable satellite pair")
     return out
 
 

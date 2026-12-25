@@ -91,6 +91,10 @@ def check(browser, width):
             page.get_by_label("Historical observation").press("Home")
             assert study["series"][0][0] in page.locator("#trace output").inner_text()
             page.get_by_label("Score period").select_option(max(study["by_year"]))
+            if "early" in study or "exposure" in study:
+                assert page.locator("#trace .thermal b").count() == 3
+                page.get_by_label("Plotted model").select_option("2")
+                assert "NaN" not in page.locator("#trace").inner_text()
             if "thermal" in study:
                 assert page.locator("#trace .thermal b").count() == 3
                 assert "Faircrest" in page.locator("#trace").text_content()

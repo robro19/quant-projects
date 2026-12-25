@@ -11,6 +11,12 @@ Download [desk.html](desk.html) using GitHub's Download raw file button. Open th
 3. Open **Data files** and download an example. Replace it with a full history using the same plain CSV header, no quoted values, a maximum of 2 MB and up to 15,000 records. Imports recalculate locally. Rejected files leave the previous results in place. Reload to discard imports. Stock ranges and allocation share one dataset.
 4. Save the input separately for reproducibility. The JSON records the selected model, cutoff and estimates. Allocation weights follow the exported symbol order. Inventory estimates and ranges in JSON measure changes in millions of barrels. Add the last level for the forecast level.
 
+## Sector allocations
+
+In **Allocation → Data files**, choose **Load 40 stocks** to try the [five-sector comparison](LEAD.md). With sector data selected, the example CSV includes a fifth column called sector. The original four-column equity format still works. To use custom groups, include two or more fixed sector labels. Each label starts with a letter and can contain letters, digits, spaces, ampersands, periods and hyphens, up to 32 characters. A stock must keep the same label across months.
+
+The extra model assigns equal capital to each sector. In a small sector, one stock can carry a large allocation. Check the holdings table before interpreting results. JSON exports include the sector labels in symbol order.
+
 ## Inputs and timing
 
 | Study | Example header | Required history |

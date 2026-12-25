@@ -11,8 +11,9 @@ from scipy.optimize import minimize
 
 from challenge import inventory, options
 from check_release import equivalent
-from desk_build import inputs
+from desk_build import inputs, sector_csv
 from forward import earnings_model
+from lead import weights
 from replication import stock_bands
 from transfer import summarize
 
@@ -27,7 +28,46 @@ def node(*args):
     )
 
 
+def check_sectors():
+    raw = sector_csv()
+    plans = json.loads(
+        subprocess.check_output(
+            [
+                "node",
+                "-e",
+                """
+    const d=require('./desk.js'), csv=require('fs').readFileSync(0,'utf8');
+    const panel=d.matrix(d.parse(csv,2,'2026-12-25'));
+    console.log(JSON.stringify(d.portfolio(panel)));
+    """,
+            ],
+            cwd=BASE,
+            input=raw,
+            text=True,
+        )
+    )
+    rows = list(csv.reader(raw.splitlines()))[1:]
+    r = np.array([float(x[2]) for x in rows]).reshape(-1, 40) / 100
+    groups = {}
+    for j, row in enumerate(rows[:40]):
+        groups.setdefault(row[-1], []).append(j)
+    previous = np.zeros(40)
+    assert len(plans) == len(r) - 23
+    for t, plan in enumerate(plans, 24):
+        w = weights(r[t - 24 : t], list(groups.values()))
+        np.testing.assert_allclose(plan["w"][3], w, atol=1e-10)
+        if t < len(r):
+            cost = 0.001 * abs(w - previous).sum()
+            gross = w @ (1 + r[t])
+            np.testing.assert_allclose(
+                plan["net"][3], 100 * ((1 - cost) * gross - 1), atol=1e-9
+            )
+            previous = w * (1 + r[t]) / gross
+    print(len(plans), "sector plans matched", file=sys.stderr)
+
+
 def verify():
+    check_sectors()
     rows = node("desk_test.cjs")
     extra = node(
         "-e",

@@ -492,7 +492,8 @@
         on your device.
       </p>
       <div class="actions">
-        <button id="sample">Example CSV</button
+        <button id="sectors" hidden>Load 40 stocks</button
+        ><button id="sample">Example CSV</button
         ><button id="open">Choose CSV</button
         ><input id="upload" type="file" accept=".csv" hidden /><button
           id="reset"
@@ -565,6 +566,7 @@
     </section>
     <details id="holdings">
       <summary>All positions</summary>
+      <div class="scroll"><table id="sectorTotals" hidden></table></div>
       <div class="scroll"><table id="weights"></table></div>
     </details>
     <details>

@@ -70,6 +70,36 @@ def check(page, width):
                 )
             page.click("#reset")
             assert save()["input"] == "bundled"
+        if i == 3:
+            page.click("#sectors", timeout=30000)
+            expect(page.locator("#method")).to_have_value(
+                "Sector limits", timeout=30000
+            )
+            fixed = save()
+            assert len(fixed["symbols"]) == 40 and len(set(fixed["sectors"])) == 5
+            for group in set(fixed["sectors"]):
+                assert (
+                    abs(
+                        sum(
+                            w
+                            for w, g in zip(
+                                fixed["point"]["w"][3], fixed["sectors"], strict=True
+                            )
+                            if g == group
+                        )
+                        - 0.2
+                    )
+                    < 1e-8
+                )
+            assert max(fixed["point"]["w"][3]) < 0.037501
+            page.click("#holdings summary")
+            assert page.locator("#sectorTotals tbody tr").count() == 5
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            sample = save("#sample")
+            assert sample.startswith("month,symbol,return_pct,vol_pct,sector")
+            upload(sample.replace(",Chips", ",Other", 1), False)
+            assert save()["point"] == fixed["point"]
+            page.click("#reset")
         page.click("#load")
         print(width, before["project"], "passed")
 
