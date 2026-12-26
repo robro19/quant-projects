@@ -1,0 +1,11 @@
+# Furnace location and inventory forecasting
+
+## Test plan before scoring
+
+At Redcar use the published blast furnace coordinate (54.624265 N, 1.124739 W). This test requires no training at the site. Compare a single central cell and the mean of the hottest three in a centred 3 by 3 square against the 90th percentile of the surrounding grid outside the central 5 by 5. Classify operating when the contrast exceeds 2 °C. A third method compares the three-cell average to the 90th percentile of background plus 2 °C and uses a trailing median of up to three contrasts over 90 days before thresholding. Use one Landsat 8 Tier 1 L2SP image per acquisition day below 60% cloud, at least 70% local validity, a clear centre and at least seven clear cells in the small square. Use April 2013 through August 2015 as operating, November 2015 through December 2019 as idle. Exclude the transition. Primary metric is balanced accuracy. These records represent one shutdown.
+
+For weekly stocks compare no change, existing ridge and a ridge with training response clipped to its 5th and 95th percentiles and a second annual sine/cosine pair. Preserve the 260-week window, penalty 40 and all existing predictors. Test from 2015 or the first eligible target on East and Gulf Coast kerosene-type jet fuel, Midwest and Gulf Coast propane/propylene and the previously studied Cushing crude history. Never clip the scored outcomes.
+
+For equity ranges compare zero-drift blend, midpoint and a new blend using 50% adaptive and 50% zero-drift Gaussian endpoints. For allocation compare equal weights and the 24-month minimum variance rule with an alternative holding 75% of the new optimizer weights and 25% of drifted holdings after entry. Use the same 10 basis points per dollar and no cash. Use the Kenneth French North America and Asia Pacific excluding Japan 25 size and value portfolios, January 1991 through September 2026. Report interval score and annualized volatility.
+
+On Binance BTC/GBP, BTC/AUD and BTC/TRY compare HAR with DVOL, the weekend version and separate Saturday and Sunday indicators. Keep the existing history and complete-hour rules and 365-observation training window. Report all eligible results even when a change fails. The calendar effects share Bitcoin exposure.
