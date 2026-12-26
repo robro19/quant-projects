@@ -1,0 +1,9 @@
+# Detecting a shutdown with only operating years for training
+
+## Plan recorded before scoring
+
+Port Talbot, Wales. Select the lowest-cloud Tier 1 Landsat 8/9 L2SP scene per month from April 2013 to November 2026 with scene cloud cover below 50%. Use the existing 21 by 21 thermal grid and 70% local clearance rule. Use only 2013–19 images to select the nine cells with the highest median temperature relative to each image's 75th percentile. Require 75% training availability per cell and at least six visible selected cells in a scored scene. Use the median selected contrast. Standardize against its training median and 1.4826 times median absolute deviation, floored at 1 °C. Flag cooling at 1.5 standard deviations below baseline. Compare always operating, a single reading and a two-reading confirmation requiring consecutive cold readings at most 90 days apart. No imputation across gaps. Score all eligible readings from January 2020 through September 2024 as operating and October 2024 onward as idle. Count false alarms, missed idle readings and days to the first post-closure flag. The operating era can include partial outages.
+
+## Crude inventory plan
+
+For all five US petroleum regions, compare no change and the existing 260-week inventory ridge with an expanded ridge adding regional crude imports and refinery input. For each flow use last week, last week minus four-week mean and four-week minus thirteen-week mean. Keep the existing penalty and training standardization. Score January 2000 through 2014 separately from 2015 through December 18, 2026. The older window precedes the previous regional test. Later dates have been examined before. Use weekly changes in million barrels and mean absolute error. Compare the two ridges with paired eight-week block resampling. Report every region. Weekly records are indexed by measurement date. This is a one-release-ahead reconstruction on revised data.
