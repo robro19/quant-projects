@@ -480,7 +480,10 @@ function show() {
 cfg.forEach(([n], i) => {
   const b = document.createElement("button");
   b.textContent = n;
-  b.onclick = () => activate(i);
+  b.onclick = () => {
+    if (location.hash === "#" + deskLinks[i]) activate(i);
+    else location.hash = deskLinks[i];
+  };
   $("nav").append(b);
 });
 $("#time").oninput = show;
@@ -561,4 +564,9 @@ $("#save").onclick = () => {
   );
 };
 window.addEventListener("resize", draw);
-activate(0);
+const deskLinks = ["factory", "oil", "paths", "clusters", "btc"];
+function openDesk() {
+  activate(Math.max(0, deskLinks.indexOf(location.hash.slice(1))));
+}
+window.addEventListener("hashchange", openDesk);
+openDesk();

@@ -2496,7 +2496,10 @@
         "</b><em>" +
         ["Heat", "Oil", "Paths", "Clusters", "BTC options"][i] +
         "</em>";
-      b.onclick = () => show(i);
+      b.onclick = () => {
+        if (location.hash === "#" + studyLinks[i]) show(i);
+        else location.hash = studyLinks[i];
+      };
       $("nav").append(b);
     });
     const stages = [
@@ -2519,7 +2522,28 @@
       update();
     };
     update();
-    show(0);
+    const studyLinks = ["factory", "oil", "paths", "clusters", "btc"];
+    function openStudy() {
+      const id = location.hash.slice(1);
+      if (id === "transfer" && active !== undefined) return;
+      show(Math.max(0, studyLinks.indexOf(id)));
+      if (id === "port-talbot") {
+        const button = [...$("#experiments").querySelectorAll("button")]
+          .find(b => b.textContent.startsWith("Port Talbot shutdown"));
+        if (button) {
+          button.click();
+          $("#closure").click();
+          $("#transfer").scrollIntoView();
+        }
+      }
+    }
+    $("#jump").onclick = e => {
+      e.preventDefault();
+      $("#transfer").focus({preventScroll:true});
+      $("#experiments").scrollIntoView();
+    };
+    window.addEventListener("hashchange", openStudy);
+    openStudy();
     // Local-only scoring for the fixed 2026-12-25 forecast batch.
 (() => {
   const keys = ["factory", "oil", "paths", "clusters", "btc"];
