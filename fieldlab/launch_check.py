@@ -73,8 +73,25 @@ def check(browser, base, images):
         page.locator("#transfer").screenshot(path=str(images / "port-talbot.png"))
     page.get_by_label("Later image").click()
     expect(page.locator("#sceneDay")).to_have_text("2024-11-26")
+    for route, title in [
+        ("redcar", "2016-01-29"),
+        ("four-week", "Cushing 4-week spread"),
+        ("cushing", "Cushing tail sensitivity"),
+        ("intervals", "North America intervals"),
+        ("rebalance", "North America rebalancing"),
+        ("calendar", "Binance TRY calendar"),
+    ]:
+        page.goto("about:blank")
+        page.goto(base + "/report.html#" + route, timeout=60000)
+        expect(
+            page.locator("#sceneDay" if route == "redcar" else "#transfer h2")
+        ).to_have_text(title)
+        if route == "four-week":
+            expect(page.locator("#transfer tbody tr")).to_have_count(3)
+        if images and route in ("redcar", "four-week"):
+            page.locator("#transfer").screenshot(path=str(images / (route + ".png")))
     assert not errors, errors
-    print("All 11 launch links and back navigation passed.")
+    print("All 17 launch links and back navigation passed.")
 
 
 if __name__ == "__main__":

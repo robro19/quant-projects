@@ -209,6 +209,14 @@ def build(a):
         for r in watch[key]["series"]:
             r["id"], r["grid"] = grids[r["day"]]
     external["oil"].extend(watch["oil"])
+    external["oil"].extend(json.loads(Path(__file__).with_name("basis.json").read_text()))
+    trials = json.loads(Path(__file__).with_name("furnace.json").read_text())
+    redcar = trials.pop("factory")
+    site_images = {d:(name,g) for name,d,_,g in json.loads((Path(__file__).parent/"data/redcar.json").read_text())}
+    for record in redcar["series"]:
+        record["id"],record["grid"]=site_images[record["day"]]
+    for key, studies in trials.items():
+        external[key].extend(studies)
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
     for key, studies in lead.items():
         external[key].extend(studies)
@@ -252,6 +260,7 @@ def build(a):
             continue
         if name == "factory":
             study["granite"] = granite
+            study["redcar"] = redcar
             study["revisit"] = repeat
             study["zug"] = zug
             study["calibrated"] = calibrated

@@ -115,7 +115,7 @@ def heat(rows, *, multiple=False, phase=active, training=lambda day: day < "2020
     }
 
 
-def bitcoin(rows, *, weekend=False):
+def bitcoin(rows, *, weekend=False, split=False):
     if len({r[0] for r in rows}) != len(rows) or rows != sorted(rows):
         raise ValueError("Duplicate or unordered day")
     dates, v, iv = zip(*rows, strict=True)
@@ -135,7 +135,10 @@ def bitcoin(rows, *, weekend=False):
             np.mean(np.abs(np.diff(h[-8:]))),
             max(h[-7:]) - h[-1],
         ]
-        if weekend:
+        if split:
+            day = date.fromisoformat(dates[t]).weekday()
+            x = x[:4] + [int(day == 5), int(day == 6)]
+        elif weekend:
             x = x[:4] + [int(date.fromisoformat(dates[t]).weekday() >= 5)]
         if len(history) >= 365 and dates[t] >= "2023":
             X, Y = zip(*history[-365:], strict=True)
@@ -161,7 +164,7 @@ def crude(rows):
     return result
 
 
-def markets(rows, *, risk_cap=None, half_life=None):
+def markets(rows, *, risk_cap=None, half_life=None, gradual=False):
     names = sorted({r[1] for r in rows})
     dates = sorted({r[0] for r in rows})
     if [(d, n) for d, n, *_ in rows] != [(d, n) for d in dates for n in names]:
@@ -179,7 +182,9 @@ def markets(rows, *, risk_cap=None, half_life=None):
     for t in range(24, len(dates)):
         train = r[t - 24 : t]
         mv = minimum_variance(train, 0.2)
-        if half_life is not None:
+        if gradual:
+            limited = mv if t == 24 else 0.75 * mv + 0.25 * prior[2]
+        elif half_life is not None:
             if half_life <= 0 or risk_cap is not None:
                 raise ValueError("Expected positive half-life and default cap")
             weights = 2.0 ** (-np.arange(len(train) - 1, -1, -1) / half_life)

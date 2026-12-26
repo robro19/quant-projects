@@ -18,21 +18,21 @@ const cfg = [
     "Oil storage",
     "Cushing crude stocks",
     "Weekly change · million barrels",
-    ["No change", "Four-week drift", "Storage ridge"],
+    ["No change", "Four-week drift", "Storage ridge", "Clipped ridge"],
     2,
     "EIA",
     "Each Friday, report Cushing and US non-SPR ending stocks in thousands of barrels. Use 315 or more consecutive Fridays.",
-    "The next weekly change uses local and national inventories, recent flows and seasonal terms. Ridge regression fits the last 260 eligible weeks. The reporting lag reduces the time between the release and the next observation. A shadow measurement alone cannot establish inventory. The 90% range uses the last 104 weekly absolute errors.",
+    "The next weekly change uses local and national inventories, recent flows and seasonal terms. Ridge regression fits the last 260 eligible weeks. Clipped ridge adds a half-year cycle and limits extreme training changes to the 5th and 95th percentiles. The reporting lag reduces the time between the release and the next observation. A shadow measurement alone cannot establish inventory. The 90% range uses the last 104 weekly absolute errors.",
   ],
   [
     "Stock ranges",
     "Monthly return range",
     "Adjusted return · %",
-    ["Gaussian", "Adaptive", "Blended range", "Zero drift", "Midpoint"],
+    ["Gaussian", "Adaptive", "Blended range", "Zero drift", "Midpoint", "50/50 range"],
     2,
     "Adjusted closes",
     "Monthly adjusted return and annualized daily volatility in percent, for 7–40 stocks across 27–240 identical months. Both equity tabs share this file.",
-    "The Gaussian range uses 24 months of log returns. The adaptive model applies prior pooled quantiles to a volatility estimate from the last month and six months. The blend combines their endpoints 35/65. Zero drift removes estimated trend from the Gaussian part. Midpoint averages that blend with the zero-drift Gaussian. Score equals width plus 20 times any distance beyond the interval. Lower is better.",
+    "The Gaussian range uses 24 months of log returns. The adaptive model applies prior pooled quantiles to a volatility estimate from the last month and six months. The blend combines their endpoints 35/65. Zero drift removes estimated trend from the Gaussian part. Midpoint averages that blend with the zero-drift Gaussian. The 50/50 range averages adaptive and zero-drift Gaussian endpoints. Score equals width plus 20 times any distance beyond the interval. Lower is better.",
   ],
   [
     "Allocation",
@@ -42,17 +42,17 @@ const cfg = [
     1,
     "Adjusted closes",
     "Use the same monthly file as Stock ranges. Each company needs a row in every month. Costs apply to both purchases and sales.",
-    "The optimizer minimizes portfolio variance using 24 trailing months and 20% diagonal shrinkage, without shorting. Recent weights uses a 30% cap and halves observation weights every 12 months. Costs include initial purchases and trades from drifted holdings. Positions exclude cash. One basis point is 0.01%. Risk and realized growth measure different objectives.",
+    "The optimizer minimizes portfolio variance using 24 trailing months and 20% diagonal shrinkage, without shorting. Recent weights uses a 30% cap and halves observation weights every 12 months. Gradual moves 75% toward the latest target after entry, so drift can exceed the target cap. Costs include initial purchases and trades from drifted holdings. Positions exclude cash. One basis point is 0.01%. Risk and realized growth measure different objectives.",
   ],
   [
     "Bitcoin",
     "Bitcoin volatility",
     "Annualized volatility · %",
-    ["Prior day", "Log HAR", "HAR + DVOL", "Weekend HAR"],
+    ["Prior day", "Log HAR", "HAR + DVOL", "Weekend HAR", "Split weekend"],
     3,
     "Deribit",
     "Daily realized BTC volatility and closing DVOL in annualized percentage points. Supply 397 or more consecutive UTC days.",
-    "The model fits 365 prior examples of daily log volatility, using one-day, seven-day and thirty-day history. The third model includes the last available closing options index. Weekend HAR adds a Saturday or Sunday flag for the forecast date in UTC. The 90% range uses 180 prior absolute log errors. This estimates volatility, not direction.",
+    "The model fits 365 prior examples of daily log volatility, using one-day, seven-day and thirty-day history. The third model includes the last available closing options index. Weekend HAR adds a Saturday or Sunday flag for the forecast date in UTC. Split weekend estimates each weekend day separately. The 90% range uses 180 prior absolute log errors. This estimates volatility, not direction.",
   ],
 ];
 const sources = seed.slice(),
@@ -64,7 +64,7 @@ let section = 0,
   revealed = false;
 const methods = () =>
   section === 3
-    ? [...cfg[3][3], ...(engine.sectors ? ["Sector limits"] : []), "Recent weights"]
+    ? [...cfg[3][3], ...(engine.sectors ? ["Sector limits"] : []), "Recent weights", "Gradual"]
     : cfg[section][3];
 const inputName = () =>
   sources[sourceId()] === seed[4]

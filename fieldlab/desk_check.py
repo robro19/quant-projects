@@ -35,8 +35,13 @@ def check(page, width):
             page.select_option("#ticker", index=1)
         page.select_option("#method", index=0)
         page.select_option("#method", index=2)
-        if i in (2, 3, 4):
-            label = {2: "Midpoint", 3: "Recent weights", 4: "Weekend HAR"}[i]
+        if i in (1, 2, 3, 4):
+            label = {
+                1: "Clipped ridge",
+                2: "50/50 range",
+                3: "Gradual",
+                4: "Split weekend",
+            }[i]
             page.select_option("#method", label=label)
             assert save()["selected"] == label
             assert "NaN" not in page.locator("body").inner_text()

@@ -58,6 +58,14 @@ def main(browser):
             read(root / "heat_sensitivity.json"), read(dest / "heat_sensitivity.json")
         )
         shutil.copy(root / "heat_sensitivity.json", dest)
+        with (dest / "furnace.json").open("w") as f:
+            subprocess.run([sys.executable, "furnace.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "furnace.json"), read(dest / "furnace.json"))
+        shutil.copy(root / "furnace.json", dest)
+        with (dest / "basis.json").open("w") as f:
+            subprocess.run([sys.executable, "basis.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "basis.json"), read(dest / "basis.json"))
+        shutil.copy(root / "basis.json", dest)
         with (dest / "watch.json").open("w") as f:
             subprocess.run([sys.executable, "watch.py"], cwd=dest, stdout=f, check=True)
         equivalent(read(root / "watch.json"), read(dest / "watch.json"))

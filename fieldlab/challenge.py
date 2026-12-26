@@ -106,7 +106,9 @@ def sales(facts, rows):
     return sorted(result)
 
 
-def inventory(rows, upcoming=False, *, start="2015", flows=None, week_offset=0):
+def inventory(
+    rows, upcoming=False, *, start="2015", flows=None, week_offset=0, clipped=False
+):
     days, c, n = zip(*rows, strict=True)
     continuous(days, 7)
     c = np.array(c) / 1000
@@ -126,6 +128,13 @@ def inventory(rows, upcoming=False, *, start="2015", flows=None, week_offset=0):
             or np.min(rates) < 0
         ):
             raise ValueError("Invalid crude flow rates")
+
+    def predict(features):
+        labels = np.array(y[-260:])
+        if clipped:
+            labels = np.clip(labels, *np.quantile(labels, [0.05, 0.95]))
+        return ridge(x[-260:], labels, np.array(features), 40)
+
     for t in range(53, len(c) + int(upcoming)):
         lag = c[t - 1]
         drift = (lag - c[t - 5]) / 4
@@ -140,13 +149,16 @@ def inventory(rows, upcoming=False, *, start="2015", flows=None, week_offset=0):
             np.cos((t + week_offset) * 2 * np.pi / 52.18),
             np.sin((t + week_offset) * 2 * np.pi / 52.18),
         ]
+        if clipped:
+            angle = (t + week_offset) * 4 * np.pi / 52.18
+            f.extend([np.cos(angle), np.sin(angle)])
         if flows is not None:
             last = rates[t - 1]
             month = rates[t - 4 : t].mean(0)
             quarter = rates[t - 13 : t].mean(0)
             f.extend([*last, *(last - month), *(month - quarter)])
         if t == len(c):
-            estimate = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
+            estimate = predict(f)
             return {
                 "last_week": days[-1],
                 "target": str(date.fromisoformat(days[-1]) + timedelta(days=7)),
@@ -157,7 +169,7 @@ def inventory(rows, upcoming=False, *, start="2015", flows=None, week_offset=0):
             }
         change = c[t] - lag
         if days[t] >= start and len(x) >= 260:
-            pred = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
+            pred = predict(f)
             result.append((days[t], "Cushing", change, 0, drift, pred))
         x.append(f)
         y.append(change)

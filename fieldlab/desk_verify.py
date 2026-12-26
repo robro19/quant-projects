@@ -103,6 +103,17 @@ def verify():
             np.testing.assert_allclose(
                 [r[-1] for r in forecasts], [r["p"][3] for r in actual[:-1]], rtol=1e-9
             )
+            split = bitcoin([(d, float(a), float(b)) for d, a, b in raw], split=True)
+            np.testing.assert_allclose(
+                [r[-1] for r in split], [r["p"][4] for r in actual[:-1]], rtol=1e-9
+            )
+        else:
+            new = inventory(
+                [(d, float(a), float(b)) for d, a, b in raw], clipped=True, start="1900"
+            )
+            np.testing.assert_allclose(
+                [r[-1] for r in new], [r["p"][3] for r in actual[:-1]], atol=1e-9
+            )
         span = 104 if is_oil else 180
         data = np.array([[r["y"], *r["p"]] for r in actual[:-1]])
         z = data if is_oil else np.log(data)
@@ -156,11 +167,11 @@ def verify():
         z = 0.65 * np.array(r[7:9]) + 0.35 * np.array([low, high])
         np.testing.assert_allclose(
             extra[3][index // n]["p"][index % n][3:],
-            [z, 0.5 * (z + [low, high])],
+            [z, 0.5 * (z + [low, high]), 0.5 * (np.array(r[7:9]) + [low, high])],
             atol=1e-9,
         )
     # Independently optimize both caps and recompute transaction costs.
-    previous = np.zeros((4, n))
+    previous = np.zeros((5, n))
     assert len(extra[2]) == len(dates) - 23
     for t, row in enumerate(extra[2], 24):
         cov = np.cov(R[t - 24 : t].T)
@@ -172,7 +183,10 @@ def verify():
         expected_recent = minimum_variance(
             R[t - 24 : t], 0.2, weights=2.0 ** (-np.arange(23, -1, -1) / 12)
         )
-        np.testing.assert_allclose(w[-1], expected_recent, atol=2e-4)
+        np.testing.assert_allclose(w[3], expected_recent, atol=2e-4)
+        np.testing.assert_allclose(
+            w[4], w[1] if t == 24 else 0.75 * w[1] + 0.25 * previous[4], atol=1e-9
+        )
         for v, cap in zip(w[1:3], [0.30, 0.15], strict=True):
             assert v.min() >= -1e-9 and v.max() <= cap + 1e-9
             fit = minimize(
