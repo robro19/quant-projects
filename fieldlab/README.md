@@ -1,5 +1,7 @@
 # Field Lab
 
+[Additional satellite and market tests](REVISIT.md) · On 103 other Granite City images, using earlier heat readings raised correct classifications from 71 to 85. Download [report.html](report.html) and choose **Factory heat → Compare models → Additional overpasses** to inspect the 18 errors. The same report includes six comparisons on gasoline inventories, Vanguard ETFs and Bitcoin pairs.
+
 **[Granite City thermal map and seven financial comparisons](GRANITE.md)** · Download [report.html](report.html) and open **Factory heat → Compare models → Granite City activity**. The classifier matched 48 of 57 later monthly operating labels at one site. The [separate earnings study](OHIO.md) measures financial forecast error.
 
 ![Granite City monthly thermal inspector](granite.png)

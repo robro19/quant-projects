@@ -64,7 +64,7 @@ def measure(item, token):
     return [item["id"], props["datetime"][:10], int(valid.sum()), result]
 
 
-def collect(root):
+def collect(root, selector=select):
     token = json.loads((root / "access.json").read_text())["token"]
 
     def fetch(item):
@@ -77,7 +77,7 @@ def collect(root):
         return p
 
     with ThreadPoolExecutor(12) as pool:
-        paths = list(pool.map(fetch, select(root)))
+        paths = list(pool.map(fetch, selector(root)))
     print(len(paths), sum(p.exists() for p in paths))
     return [json.loads(p.read_text()) for p in paths]
 

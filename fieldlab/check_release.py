@@ -58,6 +58,10 @@ def main(browser):
             read(root / "heat_sensitivity.json"), read(dest / "heat_sensitivity.json")
         )
         shutil.copy(root / "heat_sensitivity.json", dest)
+        with (dest / "revisit.json").open("w") as f:
+            subprocess.run([sys.executable, "revisit.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "revisit.json"), read(dest / "revisit.json"))
+        shutil.copy(root / "revisit.json", dest)
         with (dest / "field.json").open("w") as f:
             subprocess.run(
                 [sys.executable, "field_models.py"], cwd=dest, stdout=f, check=True

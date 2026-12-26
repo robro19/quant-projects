@@ -159,7 +159,7 @@ def stock():
     return result, intervals
 
 
-def minimum_variance(train, shrink):
+def minimum_variance(train, shrink, cap=0.30):
     """Long only with a per-name cap and diagonal covariance shrinkage."""
     cov = np.cov(train.T)
     cov = (1 - shrink) * cov + shrink * np.diag(np.diag(cov))
@@ -170,7 +170,7 @@ def minimum_variance(train, shrink):
         np.ones(n) / n,
         jac=lambda w: 2 * cov @ w,
         method="SLSQP",
-        bounds=[(0, max(0.30, 1 / n))] * n,
+        bounds=[(0, max(cap, 1 / n))] * n,
         constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],
         options={"ftol": 1e-10},
     )

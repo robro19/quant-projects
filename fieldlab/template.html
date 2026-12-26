@@ -1909,7 +1909,7 @@
       panel.innerHTML = `
         <small>PLANT ACTIVITY / GRANITE CITY, ILLINOIS</small>
         <h2>Was the mill making steel?</h2>
-        <p>Estimate the documented operating phase from a single Landsat scene. The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
+        <p>${t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
         <div class="millGrid">
           <section class="millScene">
             <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark learned cells</label></div>
@@ -1923,8 +1923,10 @@
             <div id="millProb"></div><p id="phase"></p>
             <table><thead><tr><th>Model</th><th>Scene</th><th>Brier</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
             <p>Each square covers 150 m × 150 m. The outline marks nine locations selected on training data. Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
-            <p>${t.train} training months through 2019 · ${t.n} later test months · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
+            <p>${t.train} training months through 2019 · ${t.n} later test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
             <p>Lower Brier scores mean smaller probability errors. Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
+            ${t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
+            <button id="nextMiss">Next missed image</button>
             <button id="millExport">Export observations ↓</button>
           </section>
         </div>`;
@@ -1962,10 +1964,16 @@
       };
       slider.oninput=show; $("#cells").onchange=show;
       buttons.forEach((b,k)=>b.onclick=()=>{slider.value=+slider.value+(k?1:-1);show();});
+      const misses=t.series.map((r,j)=>((r.p[2]>=.5)!==!!r.active)?j:-1).filter(j=>j>=0);
+      $("#nextMiss").disabled=!misses.length;
+      $("#nextMiss").onclick=()=>{
+        slider.value=misses.find(j=>j>+slider.value)??misses[0];
+        show();
+      };
       $("#millExport").onclick=()=>{
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));
-        a.download="granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        a.download=t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       };
       show();
     }
@@ -1980,7 +1988,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
-        ...(d.granite ? [d.granite] : []),
+        ...(d.granite ? [d.granite, d.revisit] : []),
         ...(d.external || []),
         d.transfer,
       ].map((t) => {

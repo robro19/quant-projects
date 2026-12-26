@@ -98,12 +98,24 @@ def check(browser, width):
             with page.expect_download() as file:
                 page.click("#millExport")
             assert json.loads(file.value.path().read_text()) == gc
+            extra = exported["results"]["revisit"]
+            page.get_by_role("button", name="Additional overpasses").click()
+            assert page.locator("#sceneDay").inner_text() == extra["series"][-1]["day"]
+            page.click("#nextMiss")
+            assert "Missed" in page.locator("#phase").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            with page.expect_download() as file:
+                page.click("#millExport")
+            assert json.loads(file.value.path().read_text()) == extra
         for study in exported["results"]["external"]:
             page.locator("#experiments button").filter(has_text=study["title"]).click()
             assert page.locator("#transfer h2").inner_text() == study["title"]
             page.get_by_label("Historical observation").press("Home")
             assert study["series"][0][0] in page.locator("#trace output").inner_text()
-            page.get_by_label("Score period").select_option(max(study["by_year"]))
+            if len(study["by_year"]) > 1:
+                page.get_by_label("Score period").select_option(max(study["by_year"]))
+            else:
+                assert page.get_by_label("Score period").is_hidden()
             if "early" in study or "exposure" in study:
                 assert page.locator("#trace .thermal b").count() == 3
                 page.get_by_label("Plotted model").select_option("2")

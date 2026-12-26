@@ -48,10 +48,10 @@ def logistic(x, y):
     return expit(X @ fit.x), [center, scale, *fit.x]
 
 
-def heat(rows):
-    if len({r[1][:7] for r in rows}) != len(rows) or [r[1] for r in rows] != sorted(
+def heat(rows, *, multiple=False):
+    if len({r[1] if multiple else r[1][:7] for r in rows}) != len(rows) or [
         r[1] for r in rows
-    ):
+    ] != sorted(r[1] for r in rows):
         raise ValueError("Duplicate or unordered month")
     good = [r for r in rows if r[2] >= 0.7 * 105**2]
     x = np.array([r[3] for r in good], float)
@@ -159,7 +159,7 @@ def crude(rows):
     return result
 
 
-def markets(rows):
+def markets(rows, *, risk_cap=None):
     names = sorted({r[1] for r in rows})
     dates = sorted({r[0] for r in rows})
     if [(d, n) for d, n, *_ in rows] != [(d, n) for d in dates for n in names]:
@@ -198,7 +198,8 @@ def markets(rows):
         )
         if not fit.success:
             raise ValueError("Allocation fit failed")
-        w = np.stack([equal, mv, fit.x])
+        limited = fit.x if risk_cap is None else minimum_variance(train, 0.2, risk_cap)
+        w = np.stack([equal, mv, limited])
         turnover = abs(w - prior).sum(1)
         held = w * (1 + r[t])
         gross = held.sum(1)

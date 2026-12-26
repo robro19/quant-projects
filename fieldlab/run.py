@@ -164,6 +164,18 @@ def build(a):
         record["id"], record["grid"] = grids[record["day"]]
     for key, studies in field.items():
         external[key].extend(studies)
+    revisit = json.loads(Path(__file__).with_name("revisit.json").read_text())
+    repeat = revisit.pop("factory")
+    extra_grids = {
+        d: (name, values)
+        for name, d, _, values in json.loads(
+            (Path(__file__).parent / "data/revisit.json").read_text()
+        )
+    }
+    for record in repeat["series"]:
+        record["id"], record["grid"] = extra_grids[record["day"]]
+    for key, studies in revisit.items():
+        external[key].extend(studies)
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
     for key, studies in lead.items():
         external[key].extend(studies)
@@ -207,6 +219,7 @@ def build(a):
             continue
         if name == "factory":
             study["granite"] = granite
+            study["revisit"] = repeat
             study["gary"] = json.loads(
                 Path(__file__).with_name("mill.json").read_text()
             )
