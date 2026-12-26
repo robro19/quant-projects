@@ -142,7 +142,10 @@ def check(browser, width):
             else:
                 assert page.get_by_label("Score period").is_hidden()
             if "early" in study or "exposure" in study:
-                assert page.locator("#trace .thermal b").count() == 3
+                assert page.locator("#trace > .thermal b").count() == 3
+                if "exposure" in study:
+                    assert page.locator("#trace section .thermal b").count() == 3
+                    assert "Drawdown" in page.locator("#trace section .thermal").text_content()
                 page.get_by_label("Plotted model").select_option("2")
                 assert "NaN" not in page.locator("#trace").inner_text()
             if "pending" in study:
