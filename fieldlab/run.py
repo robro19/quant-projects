@@ -203,6 +203,12 @@ def build(a):
         record["id"], record["grid"] = second_grids[record["day"]]
     local["btc"][0]["pending"] = local["pending"]
     external["btc"].extend(local["btc"])
+    watch = json.loads(Path(__file__).with_name("watch.json").read_text())
+    for key, name in [("factory","wales.json"), ("seasonal","wales_extra.json")]:
+        grids = {d:(scene,g) for scene,d,_,g in json.loads((Path(__file__).parent/"data"/name).read_text())}
+        for r in watch[key]["series"]:
+            r["id"], r["grid"] = grids[r["day"]]
+    external["oil"].extend(watch["oil"])
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
     for key, studies in lead.items():
         external[key].extend(studies)
@@ -249,6 +255,7 @@ def build(a):
             study["revisit"] = repeat
             study["zug"] = zug
             study["calibrated"] = calibrated
+            study["wales"] = [watch["factory"],watch["seasonal"]]
             study["gary"] = json.loads(
                 Path(__file__).with_name("mill.json").read_text()
             )

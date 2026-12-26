@@ -21,12 +21,12 @@ const bands = d
   .ranges(s)
   .filter((r) => r.y)
   .flatMap((r) =>
-    s.names.map((name, j) => [r.date, name, r.y[j], ...r.p[j].flat()]),
+    s.names.map((name, j) => [r.date, name, r.y[j], ...r.p[j].slice(0,3).flat()]),
   );
 const port = d
   .portfolio(s)
   .filter((r) => r.net)
-  .map((r) => [r.date, "", 0, ...r.net]);
+  .map((r) => [r.date, "", 0, ...r.net.slice(0,3)]);
 process.stdout.write(
   JSON.stringify({ factory: eps, paths: bands, clusters: port }),
 );

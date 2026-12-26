@@ -11,6 +11,12 @@ Download [desk.html](desk.html) using GitHub's Download raw file button. Open th
 3. Open **Data files** and download an example. Replace it with a full history using the same plain CSV header, no quoted values, a maximum of 2 MB and up to 15,000 records. Imports recalculate locally. Rejected files leave the previous results in place. Reload to discard imports. Stock ranges and allocation share one dataset.
 4. Save the input separately for reproducibility. The JSON records the selected model, cutoff and estimates. Allocation weights follow the exported symbol order. Inventory estimates and ranges in JSON measure changes in millions of barrels. Add the last level for the forecast level.
 
+## Additional model choices
+
+- Bitcoin now defaults to Weekend HAR. It adds a UTC weekend flag to the regression with DVOL. All four options have separate rolling ranges. The file includes [December 25](data/dec25.csv). The next daily estimate from this file is distinct from the frozen [two-day forecast](dec27.json).
+- Stock ranges adds Zero drift and Midpoint. The first replaces estimated Gaussian drift with zero in the blend. The second averages that blend with the zero-drift Gaussian endpoints. Neither is consistently best in the [international tests](CROSS.md).
+- Allocation adds Recent weights, with a 30% cap and 12-month half-life on the 24 observations. It holds the same shrinkage and fee settings as the other optimizers. This model is separate from the sector allocation.
+
 ## Sector allocations
 
 In **Allocation → Data files**, choose **Load 40 stocks** to try the [five-sector comparison](LEAD.md). With sector data selected, the example CSV includes a fifth column called sector. The original four-column equity format still works. To use custom groups, include two or more fixed sector labels. Each label starts with a letter and can contain letters, digits, spaces, ampersands, periods and hyphens, up to 32 characters. A stock must keep the same label across months.
@@ -51,7 +57,7 @@ New rolling ranges use the ceil(0.90 × (n + 1)) ranked absolute error from the 
 | Study | Replay window | Observations | Coverage in model order |
 |---|---|---:|---|
 | Cushing change | Apr 2012 to Dec 2026 | 768 | No change 91.15%, drift 90.36%, ridge 89.45% |
-| Bitcoin volatility | Jul 2024 to Dec 2026 | 878 | Prior day 90.09%, HAR 89.98%, HAR with DVOL 89.86% |
+| Bitcoin volatility | Jul 2024 to Dec 2026 | 879 | Prior day 90.10%, HAR 89.99%, HAR with DVOL 89.87%, weekend HAR 89.99% |
 
 These histories were reused. Volatility regimes shift, so future coverage can differ. Coverage alone cannot distinguish a sharp forecast from an excessively broad range.
 

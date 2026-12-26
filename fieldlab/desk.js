@@ -175,6 +175,7 @@ function earnings(rows, name) {
   return out;
 }
 function risk(rows, oil) {
+  const weekend = (d) => Number([0,6].includes(new Date(d+"T00:00:00Z").getUTCDay()));
   const history = [],
     out = [],
     lag = oil ? 53 : 30,
@@ -216,6 +217,10 @@ function risk(rows, oil) {
               ),
             ),
             Math.exp(f),
+            Math.exp(ridge(
+              h.map((r) => [...r.x, r.weekend]),
+              Y, [...x, weekend(add(rows[t-1][0], 1))], 10
+            )),
           ];
       // Only settled forecast errors enter the rolling interval.
       const span = oil ? 104 : 180;
@@ -245,7 +250,7 @@ function risk(rows, oil) {
         level: oil ? last : null,
       });
     }
-    history.push({ x, y });
+    history.push({ x, y, weekend: oil ? 0 : weekend(add(rows[t-1][0], 1)) });
   }
   return out;
 }
@@ -298,11 +303,14 @@ function ranges(panel) {
         const h = sd(a) * 1.644853627,
           u = avg(a);
         const gaussian = [u - h, u + h].map((v) => 100 * Math.expm1(v));
+        const centered = [-h,h].map((v) => 100 * Math.expm1(v));
         const adaptive = q.map((v) => 100 * Math.expm1(scale[j] * v));
         return [
           gaussian,
           adaptive,
           adaptive.map((v, k) => 0.65 * v + 0.35 * gaussian[k]),
+          adaptive.map((v, k) => 0.65 * v + 0.35 * centered[k]),
+          adaptive.map((v, k) => 0.325 * v + 0.675 * centered[k]),
         ];
       });
       out.push({
@@ -328,10 +336,12 @@ function project(v, cap) {
   }
   return v.map((x) => clip(x - hi, 0, cap));
 }
-function minRisk(r, cap) {
+function minRisk(r, cap, recent = false) {
+  const weights = r.map((_,i) => 2 ** ((i + 1 - r.length) / 12));
   const z = cols(r).map((c) => {
-    const m = avg(c);
-    return c.map((x) => x - m);
+    if (!recent) return c.map((x) => x - avg(c));
+    const m = dot(c, weights) / sum(weights);
+    return c.map((x,i) => (x-m)*Math.sqrt(weights[i]));
   });
   const cov = z.map((c, j) => z.map((b, k) => dot(c, b) * (j === k ? 1 : 0.8)));
   const bound = Math.max(...cov.map((a) => sum(a.map(Math.abs))));
@@ -385,7 +395,7 @@ function balance(train, sectors) {
 function portfolio(panel, fee = 10, existing = null) {
   const { names, dates, R } = panel,
     out = [];
-  let previous = Array.from({ length: panel.sectors ? 4 : 3 }, () =>
+  let previous = Array.from({ length: panel.sectors ? 5 : 4 }, () =>
     names.map(() => 0),
   );
   for (let t = 24; t <= R.length; t++) {
@@ -398,6 +408,7 @@ function portfolio(panel, fee = 10, existing = null) {
           minRisk(train, 0.15),
         ];
     if (!existing && panel.sectors) w.push(balance(train, panel.sectors));
+    if (!existing) w.push(minRisk(train, 0.3, true));
     const turnover = w.map((v, j) =>
       sum(v.map((x, k) => Math.abs(x - previous[j][k]))),
     );

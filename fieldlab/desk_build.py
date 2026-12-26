@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from build_btc import aggregate, read_chunks
 
 ROOT = Path(__file__).resolve().parent
 
@@ -17,6 +18,7 @@ def inputs():
         + "\n"
         + "\n".join(",".join(map(str, r)) for r in extra["btc"])
     )
+    btc += "\n" + ",".join(map(str, aggregate(read_chunks([data / "dec25.csv"]))[0]))
     return [
         (data / "desk/firms.csv").read_text(),
         oil,

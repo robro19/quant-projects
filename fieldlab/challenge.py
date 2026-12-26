@@ -106,7 +106,7 @@ def sales(facts, rows):
     return sorted(result)
 
 
-def inventory(rows, upcoming=False):
+def inventory(rows, upcoming=False, *, start="2015", flows=None, week_offset=0):
     days, c, n = zip(*rows, strict=True)
     continuous(days, 7)
     c = np.array(c) / 1000
@@ -116,6 +116,16 @@ def inventory(rows, upcoming=False):
     result = []
     if len(c) < 313 or not np.isfinite([c, n]).all() or min(c) <= 0 or min(n) <= 0:
         raise ValueError("Expected six years of valid national and local levels")
+    if flows is not None:
+        if [r[0] for r in flows] != list(days):
+            raise ValueError("Flow dates must match the inventory calendar")
+        rates = np.array([r[1:] for r in flows], float)
+        if (
+            rates.shape != (len(days), 2)
+            or not np.isfinite(rates).all()
+            or np.min(rates) < 0
+        ):
+            raise ValueError("Invalid crude flow rates")
     for t in range(53, len(c) + int(upcoming)):
         lag = c[t - 1]
         drift = (lag - c[t - 5]) / 4
@@ -127,9 +137,14 @@ def inventory(rows, upcoming=False):
             lag,
             np.mean(n[t - 4 : t]) - np.mean(n[t - 8 : t - 4]),
             n[t - 1] - n[t - 2],
-            np.cos(t * 2 * np.pi / 52.18),
-            np.sin(t * 2 * np.pi / 52.18),
+            np.cos((t + week_offset) * 2 * np.pi / 52.18),
+            np.sin((t + week_offset) * 2 * np.pi / 52.18),
         ]
+        if flows is not None:
+            last = rates[t - 1]
+            month = rates[t - 4 : t].mean(0)
+            quarter = rates[t - 13 : t].mean(0)
+            f.extend([*last, *(last - month), *(month - quarter)])
         if t == len(c):
             estimate = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
             return {
@@ -141,7 +156,7 @@ def inventory(rows, upcoming=False):
                 "drift": drift,
             }
         change = c[t] - lag
-        if days[t] >= "2015":
+        if days[t] >= start and len(x) >= 260:
             pred = ridge(x[-260:], np.array(y[-260:]), np.array(f), 40)
             result.append((days[t], "Cushing", change, 0, drift, pred))
         x.append(f)

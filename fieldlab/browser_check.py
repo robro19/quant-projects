@@ -123,6 +123,15 @@ def check(browser, width):
             with page.expect_download() as file:
                 page.click("#millExport")
             assert json.loads(file.value.path().read_text()) == exported["results"]["calibrated"]
+            for sample in exported["results"]["wales"]:
+                page.get_by_role("button", name=sample["title"]).click()
+                page.click("#closure")
+                assert page.locator("#sceneDay").inner_text()==next(r["day"] for r in sample["series"] if not r["active"])
+                assert page.locator("#heatHistory circle").count()==sample["n"]
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                with page.expect_download() as file:
+                    page.click("#millExport")
+                assert json.loads(file.value.path().read_text())==sample
         for study in exported["results"]["external"]:
             page.locator("#experiments button").filter(has_text=study["title"]).click()
             assert page.locator("#transfer h2").inner_text() == study["title"]

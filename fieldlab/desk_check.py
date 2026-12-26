@@ -35,6 +35,11 @@ def check(page, width):
             page.select_option("#ticker", index=1)
         page.select_option("#method", index=0)
         page.select_option("#method", index=2)
+        if i in (2, 3, 4):
+            label = {2: "Midpoint", 3: "Recent weights", 4: "Weekend HAR"}[i]
+            page.select_option("#method", label=label)
+            assert save()["selected"] == label
+            assert "NaN" not in page.locator("body").inner_text()
         if i == 3:
             page.select_option("#fee", "50")
             assert save()["cost_bps"] == 50

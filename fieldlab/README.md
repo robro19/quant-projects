@@ -1,5 +1,7 @@
 # Field Lab
 
+**[Port Talbot shutdown and five regional crude tests](WATCH.md)** · A detector trained entirely before the closure flagged cooling after 17 days. [Other overpasses](SEASON.md) show why the delay can be much longer. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Port Talbot shutdown**. The [forecast desk](desk.html) now runs weekend volatility, zero-drift and midpoint ranges, and time-weighted allocations.
+
 **[Michigan mill and Bitcoin weekend forecasts](LOCAL.md)** · On a second site, the Illinois model missed every operating image. A locally trained model matched 22 of 23 images in a separate test. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Zug Island transfer** or **Michigan calibration**. [International comparisons](CROSS.md) include Europe, Japan, two distillate regions and two Bitcoin currencies. The [December 27 forecast](dec27.json) is pending.
 
 [Additional satellite and market tests](REVISIT.md) · On 103 other Granite City images, using earlier heat readings raised correct classifications from 71 to 85. Download [report.html](report.html) and choose **Factory heat → Compare models → Additional overpasses** to inspect the 18 errors. The same report includes six comparisons on gasoline inventories, Vanguard ETFs and Bitcoin pairs.

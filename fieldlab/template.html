@@ -1903,29 +1903,47 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       };
     }
+    function drawHeatHistory(t,j) {
+      const rows=t.series, r=rows[j], start=Date.parse(rows[0].day), end=Date.parse(rows.at(-1).day);
+      const x=d=>10+460*(Date.parse(d)-start)/(end-start);
+      const v=rows.flatMap(a=>[a.signal,a.cutoff]), low=Math.floor(Math.min(...v)), high=Math.ceil(Math.max(...v));
+      const y=value=>120-108*(value-low)/(high-low);
+      const pts=rows.map(a=>x(a.day)+","+y(a.cutoff)).join(" ");
+      const stop=x("2024-09-30");
+      $("#heatHistory").innerHTML=`
+        <div class="millHead"><strong>Heat contrast</strong><span>${r.signal.toFixed(1)} °C</span></div>
+        <svg viewBox="0 0 480 148" style="width:100%;display:block" role="img" aria-label="Heat contrast over time with the idle era shaded and the decision threshold dashed">
+          <rect x="${stop}" width="${480-stop}" y="0" height="126" fill="#e0ebe8"/>
+          <polyline points="${pts}" fill="none" stroke="#996137" stroke-width="2" stroke-dasharray="5 4"/>
+          <line x1="${x(r.day)}" x2="${x(r.day)}" y1="0" y2="126" stroke="#163634"/>
+          ${rows.map((a,i)=>`<circle cx="${x(a.day)}" cy="${y(a.signal)}" r="${i===j?6:3.3}" fill="${a.signal<=a.cutoff?"#b84e21":"#136860"}" stroke="white"/>`).join("")}
+          <g font-size="14" fill="#314846"><text x="6" y="144">${rows[0].day.slice(0,4)}</text><text x="${stop}" y="144" text-anchor="middle">Closure</text><text x="474" y="144" text-anchor="end">${rows.at(-1).day.slice(0,4)}</text></g>
+        </svg><p>Dashed threshold at this reading · ${r.cutoff.toFixed(1)} °C. Orange points fall at or below it. Shading marks the idle era.</p>`;
+    }
     function showMill(t) {
       const panel = $("#transfer");
       panel.hidden = false;
       panel.innerHTML = `
         <small>PLANT ACTIVITY / ${t.site ? t.site.toUpperCase() : "GRANITE CITY, ILLINOIS"}</small>
-        <h2>${t.local ? "Does local calibration help?" : t.site ? "Can a model trained in Illinois recognize an idle mill in Michigan?" : "Was the mill making steel?"}</h2>
-        <p>${t.local ? "The model learned cell locations from Michigan images in 2013–16 and 2023–24. This test uses different years and images, but revisits the same shutdown." : t.site ? "The map follows the nine hottest squares. The model compares their average with the local 90th percentile. The two periods straddle one shutdown and exclude the transition." : t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
+        <h2>${t.watch ? "How soon did the mill cool after closure?" : t.local ? "Does local calibration help?" : t.site ? "Can a model trained in Illinois recognize an idle mill in Michigan?" : "Was the mill making steel?"}</h2>
+        <p>${t.watch ? (t.seasonal ? "A seasonal threshold follows annual temperature changes. Two matching readings within 90 days change the confirmed state. This sample uses other dates from the same shutdown." : "Training ends in 2019. The single-image rule flags unusually low heat. Confirmation needs two cold readings within 90 days.") : t.local ? "The model learned cell locations from Michigan images in 2013–16 and 2023–24. This test uses different years and images, but revisits the same shutdown." : t.site ? "The map follows the nine hottest squares. The model compares their average with the local 90th percentile. The two periods straddle one shutdown and exclude the transition." : t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
         <div class="millGrid">
           <section class="millScene">
-            <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark ${t.site && !t.local ? "hottest" : "learned"} cells</label></div>
+            <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark ${t.site && !t.local && !t.watch ? "hottest" : "learned"} cells</label></div>
             <canvas width="630" height="630" role="img" aria-label="North-up grid of temperature relative to nearby ground"></canvas>
             <div class="tempRamp"></div><div class="millHead"><small>−8 °C</small><small>Local median</small><small>+12 °C</small></div>
             <div class="sceneMove"><button aria-label="Earlier image">←</button><input type="range" aria-label="Scene date" min="0" max="${t.n-1}"/><button aria-label="Later image">→</button></div>
             <p id="pixelInfo" aria-live="polite"></p>
+            ${t.watch ? `<div id="heatHistory"></div>` : ""}
           </section>
           <section class="millDetail">
-            <small>Probability of an active phase</small>
+            <small>${t.watch ? "Two-reading decision" : "Probability of an active phase"}</small>
             <div id="millProb"></div><p id="phase"></p>
-            <table><thead><tr><th>Model</th><th>Scene</th><th>Brier</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
-            <p>Each square covers 150 m × 150 m. ${t.site && !t.local ? "The nine outlined squares can move between images." : "The outline marks nine locations selected on training data."} Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
-            <p>${t.train} training months${t.local ? "" : " through 2019"} · ${t.n} ${t.site ? "Michigan" : "later"} test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
-            <p>Lower Brier scores mean smaller probability errors. Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
-            ${t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
+            <table><thead><tr><th>Model</th><th>Scene</th><th>${t.watch ? "Errors" : "Brier"}</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
+            <p>Each square covers 150 m × 150 m. ${t.site && !t.local && !t.watch ? "The nine outlined squares can move between images." : "The outline marks nine locations selected on training data."} Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
+            <p>${t.train} training months${t.local ? "" : " through 2019"} · ${t.n} ${t.watch ? "Welsh" : t.site ? "Michigan" : "later"} test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
+            <p>${t.watch ? "Errors count incorrect calls across all images." : "Lower Brier scores mean smaller probability errors."} Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
+            ${t.watch ? `<p>Closure on September 30, 2024. ${t.delays[2] == null ? "No later confirmed idle reading." : "First confirmed idle reading after closure in "+t.delays[2]+" days."} The two-reading rule missed ${t.phases[0].n-t.phases[0].correct[2]} of ${t.phases[0].n} idle images and gave ${t.phases[1].n-t.phases[1].correct[2]} false alarms in ${t.phases[1].n} operating images.</p><button id="closure">First image after closure</button>` : t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
             <button id="nextMiss">Next missed image</button>
             <button id="millExport">Export observations ↓</button>
           </section>
@@ -1940,9 +1958,10 @@
         buttons[0].disabled=j===0; buttons[1].disabled=j===t.n-1;
         $("#sceneDay").textContent=r.day;
         slider.setAttribute("aria-valuetext",r.day);
-        $("#millProb").textContent=pct(r.p[2]);
+        $("#millProb").textContent=t.watch?(r.p[2]?"Operating":"Idle"):pct(r.p[2]);
+        if(t.watch) drawHeatHistory(t,j);
         $("#phase").textContent="Documented phase · "+(r.active?"Making steel":"Steelmaking idle")+" / "+((r.p[2]>=.5)===!!r.active?"Matched":"Missed");
-        $("#millRows").innerHTML=t.models.map((m,k)=>`<tr><td>${m}</td><td>${pct(r.p[k])}</td><td>${t.scores[k].toFixed(3)}</td><td>${pct(t.balanced[k])}</td></tr>`).join("");
+        $("#millRows").innerHTML=t.models.map((m,k)=>`<tr><td>${m}</td><td>${t.watch?(r.p[k]?"On":"Idle"):pct(r.p[k])}</td><td>${t.watch?Math.round(t.scores[k]*t.n):t.scores[k].toFixed(3)}</td><td>${pct(t.balanced[k])}</td></tr>`).join("");
         info.textContent=(t.site?(t.local?"Local signal ":"Heat contrast ")+r.signal.toFixed(2)+" °C · ":"")+r.id+" · "+r.grid.filter(v=>v!==null).length+" of 441 cells";
         canvas.setAttribute("aria-label",r.day+" surface temperature differences. Model estimate "+pct(r.p[2]));
         r.grid.forEach((v,k)=>{
@@ -1960,10 +1979,13 @@
         const r=canvas.getBoundingClientRect();
         const i=Math.floor((e.clientX-r.left)*21/r.width),j=Math.floor((e.clientY-r.top)*21/r.height);
         const k=i+j*21,v=t.series[+slider.value].grid[k];
-        info.textContent="Row "+(j+1)+" · Column "+(i+1)+" · "+(v==null?"Masked":(v>0?"+":"")+v.toFixed(2)+" °C")+((t.series[+slider.value].selected || t.selected).includes(k)?(t.site&&!t.local?" · Hot cell":" · Learned cell"):"");
+        info.textContent="Row "+(j+1)+" · Column "+(i+1)+" · "+(v==null?"Masked":(v>0?"+":"")+v.toFixed(2)+" °C")+((t.series[+slider.value].selected || t.selected).includes(k)?(t.site&&!t.local&&!t.watch?" · Hot cell":" · Learned cell"):"");
       };
       slider.oninput=show; $("#cells").onchange=show;
       buttons.forEach((b,k)=>b.onclick=()=>{slider.value=+slider.value+(k?1:-1);show();});
+      if(t.watch) $("#closure").onclick=()=>{
+        slider.value=t.series.findIndex(r=>!r.active); show();
+      };
       const misses=t.series.map((r,j)=>((r.p[2]>=.5)!==!!r.active)?j:-1).filter(j=>j>=0);
       $("#nextMiss").disabled=!misses.length;
       $("#nextMiss").onclick=()=>{
@@ -1973,7 +1995,7 @@
       $("#millExport").onclick=()=>{
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));
-        a.download=t.local?"zug-local.json":t.site?"zug-island.json":t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        a.download=t.watch?(t.seasonal?"seasonal.json":"port-talbot.json"):t.local?"zug-local.json":t.site?"zug-island.json":t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       };
       show();
     }
@@ -1988,7 +2010,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
-        ...(d.granite ? [d.granite, d.revisit, d.zug, d.calibrated] : []),
+        ...(d.granite ? [d.granite, d.revisit, d.zug, d.calibrated, ...d.wales] : []),
         ...(d.external || []),
         d.transfer,
       ].map((t) => {

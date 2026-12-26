@@ -10,6 +10,8 @@ import numpy as np
 from scipy.optimize import minimize
 
 from challenge import inventory, options
+from field_models import bitcoin
+from research import minimum_variance
 from check_release import equivalent
 from desk_build import inputs, sector_csv
 from forward import earnings_model
@@ -37,7 +39,7 @@ def check_sectors():
                 "-e",
                 """
     const d=require('./desk.js'), csv=require('fs').readFileSync(0,'utf8');
-    const panel=d.matrix(d.parse(csv,2,'2026-12-25'));
+    const panel=d.matrix(d.parse(csv,2,'2026-12-26'));
     console.log(JSON.stringify(d.portfolio(panel)));
     """,
             ],
@@ -73,8 +75,8 @@ def verify():
         "-e",
         """
     const d=require('./desk.js'), files=JSON.parse(require('fs').readFileSync(0,'utf8'))
-    const get=i=>d.parse(files[i],i,'2026-12-25')
-    console.log(JSON.stringify([d.risk(get(1),true),d.risk(get(3),false),d.portfolio(d.matrix(get(2)))]))
+    const get=i=>d.parse(files[i],i,'2026-12-26')
+    console.log(JSON.stringify([d.risk(get(1),true),d.risk(get(3),false),d.portfolio(d.matrix(get(2))),d.ranges(d.matrix(get(2)))]))
     """,
     )
     firms, oil, panel, btc = [list(csv.reader(x.splitlines()))[1:] for x in inputs()]
@@ -87,12 +89,20 @@ def verify():
         match = actual[-len(expected) - 1 : -1]
         assert [r["date"] for r in match] == [r[0] for r in expected]
         np.testing.assert_allclose(
-            [[r["y"], *r["p"]] for r in match],
+            [[r["y"], *r["p"][:3]] for r in match],
             [r[2:] for r in expected],
             atol=1e-9,
             rtol=1e-9,
         )
         is_oil = reference is inventory
+        if not is_oil:
+            forecasts = bitcoin(
+                [(d, float(a), float(b)) for d, a, b in raw], weekend=True
+            )
+            assert [r[0] for r in forecasts] == [r["date"] for r in actual[:-1]]
+            np.testing.assert_allclose(
+                [r[-1] for r in forecasts], [r["p"][3] for r in actual[:-1]], rtol=1e-9
+            )
         span = 104 if is_oil else 180
         data = np.array([[r["y"], *r["p"]] for r in actual[:-1]])
         z = data if is_oil else np.log(data)
@@ -141,8 +151,16 @@ def verify():
         np.testing.assert_allclose(
             0.35 * np.array(a[3:5]) + 0.65 * np.array(a[-2:]), b[-2:]
         )
+    for index, r in enumerate(ref):
+        low, high = r[5:7]
+        z = 0.65 * np.array(r[7:9]) + 0.35 * np.array([low, high])
+        np.testing.assert_allclose(
+            extra[3][index // n]["p"][index % n][3:],
+            [z, 0.5 * (z + [low, high])],
+            atol=1e-9,
+        )
     # Independently optimize both caps and recompute transaction costs.
-    previous = np.zeros((3, n))
+    previous = np.zeros((4, n))
     assert len(extra[2]) == len(dates) - 23
     for t, row in enumerate(extra[2], 24):
         cov = np.cov(R[t - 24 : t].T)
@@ -151,7 +169,11 @@ def verify():
         w = np.array(row["w"])
         np.testing.assert_allclose(w.sum(axis=1), 1, atol=1e-8)
         np.testing.assert_allclose(w[0], 1 / n)
-        for v, cap in zip(w[1:], [0.30, 0.15], strict=True):
+        expected_recent = minimum_variance(
+            R[t - 24 : t], 0.2, weights=2.0 ** (-np.arange(23, -1, -1) / 12)
+        )
+        np.testing.assert_allclose(w[-1], expected_recent, atol=2e-4)
+        for v, cap in zip(w[1:3], [0.30, 0.15], strict=True):
             assert v.min() >= -1e-9 and v.max() <= cap + 1e-9
             fit = minimize(
                 lambda x, cov=cov: x @ cov @ x,
