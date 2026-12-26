@@ -1,0 +1,5 @@
+# Port Talbot seasonal follow-up
+
+The first [test](WATCH.md) suffered summer misses. This follow-up uses other acquisitions from the same shutdown. Keep the original 2013–19 baseline, cell locations and clearance rules. Exclude every original scene ID before choosing the lowest-cloud remaining scene each month from January 2020 through November 2026. No original test images enter the replay.
+
+Compare the original single-image rule, a seasonal rule and a stateful version of the seasonal rule. Regress training contrast on an intercept and one annual sine/cosine pair using day of year and a 365.25-day period. Classify a reading as cold when its residual is at least 1.5 scaled median absolute deviations below the median training residual. Floor the scale at 1 °C. Start the state as operating, then switch only after two consecutive readings agree within 90 days. A gap over 90 days resets the streak, but preserves the last confirmed state. Report all three methods regardless of performance, including false alarms and misses. Repeated acquisitions are correlated. This is not a second shutdown.
