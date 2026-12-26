@@ -1,8 +1,14 @@
 # Field Lab
 
-[Run all five studies](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#factory) · [Try the forecast desk](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#btc) · [See examples on GitHub](../examples/README.md)
+[Run all five studies](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#factory) · [Try the forecast desk](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/desk.html#btc) · [See examples on GitHub](../examples/README.md)
 
 The browser links use GitHack to serve a fixed version of these files. Select **Open the page** if prompted.
+
+### New model comparisons
+
+[Redcar furnace](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#redcar) matched all 37 usable images. A 231-day gap around one shutdown limits what we can infer about detection speed. [The four-week Cushing replay](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#four-week) shows why the inventory-only model beat the price spread alternative over 625 overlapping targets. [Clipping large changes](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#cushing) also raised one-week error.
+
+Compare [stock ranges](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#intervals), [gradual rebalancing](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#rebalance) and [Saturday versus Sunday volatility](https://rawcdn.githack.com/robro19/quant-projects/03271768b94e33ac0ec3fbee1da0828abe1c89f7/fieldlab/report.html#calendar). See [the test design and results](FURNACE.md) and [oil forecast timing](BASIS.md).
 
 **[Port Talbot shutdown and five regional crude tests](WATCH.md)** · A detector trained entirely before the closure flagged cooling after 17 days. [Other overpasses](SEASON.md) show why the delay can be much longer. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Port Talbot shutdown**. The [forecast desk](desk.html) now runs weekend volatility, zero-drift and midpoint ranges, and time-weighted allocations.
 
