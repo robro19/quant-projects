@@ -1,8 +1,22 @@
 # Quant Projects
 
-## Interactive research studies
+[**Launch the interactive report**](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#factory) · [**Open the forecast desk**](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#btc) · [**View examples on GitHub**](examples/)
 
-[Field Lab](fieldlab/) adds five studies covering factory heat, floating-roof oil storage, 100,000 stock paths, equity clustering and Bitcoin options. Download the repository and open [fieldlab/report.html](fieldlab/report.html) locally for the offline dashboard. The [research notes](fieldlab/README.md) distinguish historical inputs from simulations and explain how to run your own data.
+Five interactive studies run in your browser with bundled data. No install, account or API keys required. If GitHack shows a confirmation, select **Open the page**. The links use GitHack to serve a [fixed GitHub version](https://github.com/robro19/quant-projects/tree/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab).
+
+| Run a project | Try this first | Forecast tool |
+| --- | --- | --- |
+| [Factory heat](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#port-talbot) | Step forward from October 17 to November 26 to see when the shutdown detector changes its call. | [Quarterly earnings](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#factory) |
+| [Oil storage](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#oil) | Change the brightness cutoff on the Cushing aerial photo and compare the two measured shadows. | [Cushing stocks](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#oil) |
+| [100,000 stock paths](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#paths) | Drag the trading-day slider to see how the simulated price range widens. | [Monthly ranges](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#paths) |
+| [Equity clusters](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#clusters) | Compare the correlation matrix with the equal-weight portfolio and inspect drawdowns after costs. | [Portfolio allocation](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#clusters) |
+| [Bitcoin options](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#btc) | Replay the August 2024 selloff and compare implied and realized volatility. | [Bitcoin volatility](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#btc) |
+
+[![Stock path simulation with percentile curves and a terminal price histogram](examples/paths.png)](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#paths)
+
+**Try a forecast.** Open a forecast tool, move back one observation, choose a model and select **Reveal outcome**. The bundled files are historical snapshots. The [study notes](fieldlab/README.md) explain which inputs are measured and which results are simulated.
+
+**Run offline.** Download [report.html](https://raw.githubusercontent.com/robro19/quant-projects/main/fieldlab/report.html) or [desk.html](https://raw.githubusercontent.com/robro19/quant-projects/main/fieldlab/desk.html) and open the saved HTML in a browser. If your browser shows source code, use Save As. Each file works on its own. For private data, use the offline desk and follow the [CSV guide](fieldlab/DESK.md).
 
 ## Original Python tools
 

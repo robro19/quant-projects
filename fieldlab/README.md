@@ -1,5 +1,9 @@
 # Field Lab
 
+[Run all five studies](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/report.html#factory) · [Try the forecast desk](https://rawcdn.githack.com/robro19/quant-projects/4f6ea8e3b8321d84f35db908bb8e31492692e12f/fieldlab/desk.html#btc) · [See examples on GitHub](../examples/README.md)
+
+The browser links use GitHack to serve a fixed version of these files. Select **Open the page** if prompted.
+
 **[Port Talbot shutdown and five regional crude tests](WATCH.md)** · A detector trained entirely before the closure flagged cooling after 17 days. [Other overpasses](SEASON.md) show why the delay can be much longer. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Port Talbot shutdown**. The [forecast desk](desk.html) now runs weekend volatility, zero-drift and midpoint ranges, and time-weighted allocations.
 
 **[Michigan mill and Bitcoin weekend forecasts](LOCAL.md)** · On a second site, the Illinois model missed every operating image. A locally trained model matched 22 of 23 images in a separate test. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Zug Island transfer** or **Michigan calibration**. [International comparisons](CROSS.md) include Europe, Japan, two distillate regions and two Bitcoin currencies. The [December 27 forecast](dec27.json) is pending.
