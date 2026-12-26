@@ -10,7 +10,10 @@ from field_models import bitcoin, markets
 from revisit import read
 
 
-def redcar(rows):
+def redcar(rows, *, ashland=False):
+    start, end, stop = (
+        ("2015-12", "2016-01", "2018") if ashland else ("2015-09", "2015-11", "2020")
+    )
     selected = [i * 21 + j for i in range(9, 12) for j in range(9, 12)]
     mask = np.ones((21, 21), bool)
     mask[8:13, 8:13] = False
@@ -23,8 +26,8 @@ def redcar(rows):
             d <= last
             or d.replace("-", "") != name.split("_")[3]
             or not 0 <= n <= 105**2
-            or "2015-09" <= d < "2015-11"
-            or not "2013-04" <= d < "2020"
+            or start <= d < end
+            or not "2013-04" <= d < stop
         ):
             raise ValueError("Invalid or repeated acquisition")
         last = d
@@ -47,7 +50,7 @@ def redcar(rows):
         series.append(
             dict(
                 day=d,
-                active=int(d < "2015-09"),
+                active=int(d < start),
                 signal=smooth,
                 cutoff=2.0,
                 raw=float(delta),
@@ -61,9 +64,10 @@ def redcar(rows):
         raise ValueError("Both eras required")
     hit = np.array([r["p"] for r in series]) == y[:, None]
     return dict(
-        title="Redcar furnace",
+        title="Ashland furnace" if ashland else "Redcar furnace",
+        ashland=ashland,
         start=series[0]["day"],
-        site="Redcar, England",
+        site="Ashland, Kentucky" if ashland else "Redcar, England",
         redcar=True,
         watch=True,
         train=0,
@@ -166,5 +170,6 @@ def build(data):
 
 if __name__ == "__main__":
     results = build(read("furnace.json"))
+    results["ashland"] = redcar(read("ashland.json"), ashland=True)
     results["factory"] = redcar(read("redcar.json"))
     print(json.dumps(results, separators=(",", ":"), allow_nan=False))

@@ -1909,7 +1909,7 @@
       const v=rows.flatMap(a=>[a.signal,a.cutoff]), low=Math.floor(Math.min(...v)), high=Math.ceil(Math.max(...v));
       const y=value=>120-108*(value-low)/(high-low);
       const pts=rows.map(a=>x(a.day)+","+y(a.cutoff)).join(" ");
-      const stop=x(t.redcar?"2015-10-12":"2024-09-30");
+      const stop=x(t.ashland?"2015-12-01":t.redcar?"2015-10-12":"2024-09-30");
       $("#heatHistory").innerHTML=`
         ${t.redcar ? `<p>Centre ${r.center.toFixed(1)} °C · Hottest three ${r.raw.toFixed(1)} °C · ${r.window} reading(s) in the last 90 days (up to three)</p>` : ""}
         <div class="millHead"><strong>${t.redcar?"Rolling contrast":"Heat contrast"}</strong><span>${r.signal.toFixed(1)} °C</span></div>
@@ -1918,7 +1918,7 @@
           <polyline points="${pts}" fill="none" stroke="#996137" stroke-width="2" stroke-dasharray="5 4"/>
           <line x1="${x(r.day)}" x2="${x(r.day)}" y1="0" y2="126" stroke="#163634"/>
           ${rows.map((a,i)=>`<circle cx="${x(a.day)}" cy="${y(a.signal)}" r="${i===j?6:3.3}" fill="${a.signal<=a.cutoff?"#b84e21":"#136860"}" stroke="white"/>`).join("")}
-          <g font-size="14" fill="#314846"><text x="6" y="144">${rows[0].day.slice(0,4)}</text><text x="${stop}" y="144" text-anchor="middle">Closure</text><text x="474" y="144" text-anchor="end">${rows.at(-1).day.slice(0,4)}</text></g>
+          <g font-size="14" fill="#314846"><text x="6" y="144">${rows[0].day.slice(0,4)}</text><text x="${stop}" y="144" text-anchor="middle">${t.ashland?"Idle month":"Closure"}</text><text x="474" y="144" text-anchor="end">${rows.at(-1).day.slice(0,4)}</text></g>
         </svg><p>Dashed threshold at this reading · ${r.cutoff.toFixed(1)} °C. Orange points fall at or below it. Shading marks the idle era.</p>`;
     }
     function showMill(t) {
@@ -1927,7 +1927,7 @@
       panel.innerHTML = `
         <small>PLANT ACTIVITY / ${t.site ? t.site.toUpperCase() : "GRANITE CITY, ILLINOIS"}</small>
         <h2>${t.redcar ? "Did the furnace stay hotter than its neighbours?" : t.watch ? "How soon did the mill cool after closure?" : t.local ? "Does local calibration help?" : t.site ? "Can a model trained in Illinois recognize an idle mill in Michigan?" : "Was the mill making steel?"}</h2>
-        <p>${t.redcar ? "The reference is the 90th percentile of nearby temperatures outside the central five by five squares. The detector uses the median of up to three recent readings. September and October 2015 are excluded." : t.watch ? (t.seasonal ? "A seasonal threshold follows annual temperature changes. Two matching readings within 90 days change the confirmed state. This sample uses other dates from the same shutdown." : "Training ends in 2019. The single-image rule flags unusually low heat. Confirmation needs two cold readings within 90 days.") : t.local ? "The model learned cell locations from Michigan images in 2013–16 and 2023–24. This test uses different years and images, but revisits the same shutdown." : t.site ? "The map follows the nine hottest squares. The model compares their average with the local 90th percentile. The two periods straddle one shutdown and exclude the transition." : t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} Other operations may continue while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
+        <p>${t.redcar ? "The reference is the 90th percentile of nearby temperatures outside the central five by five squares. The detector uses the median of up to three recent readings. " + (t.ashland ? "December 2015 is excluded. The rule was fixed at Redcar and transferred without fitting." : "September and October 2015 are excluded.") : t.watch ? (t.seasonal ? "A seasonal threshold follows annual temperature changes. Two matching readings within 90 days change the confirmed state. This sample uses other dates from the same shutdown." : "Training ends in 2019. The single-image rule flags unusually low heat. Confirmation needs two cold readings within 90 days.") : t.local ? "The model learned cell locations from Michigan images in 2013–16 and 2023–24. This test uses different years and images, but revisits the same shutdown." : t.site ? "The map follows the nine hottest squares. The model compares their average with the local 90th percentile. The two periods straddle one shutdown and exclude the transition." : t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} Other operations may continue while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
         <div class="millGrid">
           <section class="millScene">
             <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark ${t.redcar ? "furnace" : t.site && !t.local && !t.watch ? "hottest" : "learned"} cells</label></div>
@@ -1942,9 +1942,18 @@
             <div id="millProb"></div><p id="phase"></p>
             <table><thead><tr><th>Model</th><th>Scene</th><th>${t.watch ? "Errors" : "Brier"}</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
             <p>Each square covers 150 m × 150 m. ${t.redcar ? "The nine squares surround the published furnace location. No site labels were used to fit the threshold." : t.site && !t.local && !t.watch ? "The nine outlined squares can move between images." : "The outline marks nine locations selected on training data."} Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
-            <p>${t.train} training months${t.local || t.redcar ? "" : " through 2019"} · ${t.n} ${t.redcar ? "Redcar" : t.watch ? "Welsh" : t.site ? "Michigan" : "later"} test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
+            <p>${t.train} training months${t.local || t.redcar ? "" : " through 2019"} · ${t.n} ${t.ashland ? "Ashland" : t.redcar ? "Redcar" : t.watch ? "Welsh" : t.site ? "Michigan" : "later"} test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
             <p>${t.watch ? "Errors count incorrect calls across all images." : "Lower Brier scores mean smaller probability errors."} Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
-            ${t.redcar ? `<p>The rolling rule recognized ${t.phases[1].correct[2]} of ${t.phases[1].n} operating and ${t.phases[0].correct[2]} of ${t.phases[0].n} idle readings. This test covers one shutdown.</p><button id="closure">First image after closure</button>` : t.watch ? `<p>Closure on September 30, 2024. ${t.delays[2] == null ? "No later confirmed idle reading." : "First confirmed idle reading after closure in "+t.delays[2]+" days."} The two-reading rule missed ${t.phases[0].n-t.phases[0].correct[2]} of ${t.phases[0].n} idle images and gave ${t.phases[1].n-t.phases[1].correct[2]} false alarms in ${t.phases[1].n} operating images.</p><button id="closure">First image after closure</button>` : t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
+            ${t.redcar ? `<p>The rolling rule recognized ${t.phases[1].correct[2]} of ${t.phases[1].n} operating and ${t.phases[0].correct[2]} of ${t.phases[0].n} idle readings. This test covers one shutdown.</p><button id="closure">${t.ashland?"First image after idling":"First image after closure"}</button>` : t.watch ? `<p>Closure on September 30, 2024. ${t.delays[2] == null ? "No later confirmed idle reading." : "First confirmed idle reading after closure in "+t.delays[2]+" days."} The two-reading rule missed ${t.phases[0].n-t.phases[0].correct[2]} of ${t.phases[0].n} idle images and gave ${t.phases[1].n-t.phases[1].correct[2]} false alarms in ${t.phases[1].n} operating images.</p><button id="closure">First image after closure</button>` : t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
+            ${t.ashland ? `<section id="localTrial" style="border-top:1px solid #bacbd0;padding:12px 0">
+              <strong>Exploratory comparison · 2015 onward</strong>
+              <p>We tried a local threshold after seeing the errors. The default below is half the median raw contrast from 24 operating scenes before 2015. The original results above stay fixed.</p>
+              <label>Local threshold <output id="level"></output>
+                <input type="range" id="contrast" min="10" max="100" value="50" step="5" style="display:block;width:100%" aria-label="Percent of earlier median"/>
+              </label>
+              <p id="localScore" aria-live="polite"></p>
+              <button id="localReset">Reset to half</button>
+            </section>` : ""}
             <button id="nextMiss">Next missed image</button>
             <button id="millExport">Export observations ↓</button>
           </section>
@@ -1953,6 +1962,11 @@
       const slider=panel.querySelector("input[type=range]"), buttons=panel.querySelectorAll(".sceneMove button");
       const pct=x=>(x*100).toFixed(1)+"%";
       const info=$("#pixelInfo");
+      const earlier = t.ashland ? t.series.filter(r=>r.day<"2015").map(r=>r.raw).sort((a,b)=>a-b) : [];
+      if(t.ashland){
+        $("#contrast").oninput=show;
+        $("#localReset").onclick=()=>{ $("#contrast").value=50; show(); };
+      }
       slider.value=t.n-1;
       function show(){
         const j=+slider.value, r=t.series[j];
@@ -1961,6 +1975,19 @@
         slider.setAttribute("aria-valuetext",r.day);
         $("#millProb").textContent=t.watch?(r.p[2]?"Operating":"Idle"):pct(r.p[2]);
         if(t.watch) drawHeatHistory(t,j);
+        if(t.ashland){
+          const middle = Math.floor(earlier.length/2);
+          const baseline = (earlier[middle]+earlier[Math.floor((earlier.length-1)/2)])/2;
+          const threshold = baseline * Number($("#contrast").value)/100;
+          $("#level").textContent = $("#contrast").value+"% · "+threshold.toFixed(2)+" °C";
+          const hits = [1,0].map(y=>{
+            const phase=t.series.filter(a=>a.day>="2015" && a.active===y);
+            const correct=phase.filter(a=>Number(a.signal>threshold)===y).length;
+            return [correct,phase.length];
+          });
+          const outcome = r.day<"2015" ? "Calibration image" : r.signal>threshold ? "Operating" : "Idle";
+          $("#localScore").textContent = outcome+" · "+hits[0].join("/")+" operating and "+hits[1].join("/")+" idle correct. Balanced accuracy "+pct(hits.reduce((total,[n,d])=>total+n/d,0)/2)+". Fixed rule on the same dates: 15/15 operating and 15/28 idle.";
+        }
         $("#phase").textContent="Documented phase · "+(r.active?"Making steel":"Steelmaking idle")+" / "+((r.p[2]>=.5)===!!r.active?"Matched":"Missed");
         $("#millRows").innerHTML=t.models.map((m,k)=>`<tr><td>${m}</td><td>${t.watch?(r.p[k]?"On":"Idle"):pct(r.p[k])}</td><td>${t.watch?Math.round(t.scores[k]*t.n):t.scores[k].toFixed(3)}</td><td>${pct(t.balanced[k])}</td></tr>`).join("");
         info.textContent=(t.site?(t.local?"Local signal ":"Heat contrast ")+r.signal.toFixed(2)+" °C · ":"")+r.id+" · "+r.grid.filter(v=>v!==null).length+" of 441 cells";
@@ -1996,7 +2023,7 @@
       $("#millExport").onclick=()=>{
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));
-        a.download=t.redcar?"redcar.json":t.watch?(t.seasonal?"seasonal.json":"port-talbot.json"):t.local?"zug-local.json":t.site?"zug-island.json":t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        a.download=t.ashland?"ashland.json":t.redcar?"redcar.json":t.watch?(t.seasonal?"seasonal.json":"port-talbot.json"):t.local?"zug-local.json":t.site?"zug-island.json":t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       };
       show();
     }
@@ -2011,7 +2038,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
-        ...(d.granite ? [d.granite, d.revisit, d.zug, d.calibrated, ...d.wales, d.redcar] : []),
+        ...(d.granite ? [d.granite, d.revisit, d.zug, d.calibrated, ...d.wales, d.redcar, d.ashland] : []),
         ...(d.external || []),
         d.transfer,
       ].map((t) => {
@@ -2074,6 +2101,68 @@
         out = root.querySelector("output");
       select.selectedIndex = t.scores.indexOf(Math.min(...t.scores));
       let rows = t.series;
+      const inspect = t.eras || t.exposure || t.title.endsWith(" intervals") || t.title.endsWith(" calendar");
+      const stress = document.createElement("section");
+      if (inspect) {
+        stress.style.marginTop = "16px";
+        stress.innerHTML = `<button id="extreme"></button><p class="foot"></p><div class="thermal" aria-live="polite"></div>`;
+        root.append(stress);
+      }
+      function stressAt(j,k) {
+        if (!inspect) return;
+        const col = k + 2;
+        const risk = stress.querySelector("div");
+        const show = (labels, values) => {
+          risk.innerHTML = labels.map((label,a) =>
+            `<div><small>${label}</small><b>${values[a]}</b></div>`).join("");
+        };
+        const button = stress.querySelector("button");
+        let losses;
+        if (i === 3) {
+          let peak = 100, below = 0;
+          const history = new Map();
+          for (const r of t.series) {
+            peak = Math.max(peak, r[col]);
+            below = r[col] < peak ? below+1 : 0;
+            history.set(r[0], [100*(1-r[col]/peak), peak, below]);
+          }
+          losses = rows.map(r=>history.get(r[0])[0]);
+          const [loss,high,duration] = history.get(rows[j][0]);
+          show(["Drawdown", "Peak wealth", "Months below peak"], [fmt(loss)+"%",fmt(high),duration]);
+          button.textContent = "Deepest drawdown";
+          stress.querySelector("p").textContent = "Peaks include earlier years and the initial 100. The jump searches the displayed period.";
+        } else {
+          const n = [0,13,12,0,30][i];
+          const sample = rows.slice(Math.max(0,j-n+1),j+1);
+          const mean = a => a.reduce((sum,v)=>sum+v,0)/a.length;
+          if (i === 2) {
+            losses = rows.map(r=>90-r[col]);
+            show(["Coverage", "Average coverage", "Months below 90%"],
+              [fmt(rows[j][col])+"%",fmt(mean(sample.map(r=>r[col])))+"%",sample.filter(r=>r[col]<90).length]);
+            button.textContent = "Lowest coverage";
+          } else {
+            losses = rows.map(r=>Math.abs(r[col]-r[1]));
+            const errors = sample.map(r=>r[col]-r[1]);
+            show(["Absolute error", "Mean absolute error", "Mean forecast minus actual"],
+              [fmt(losses[j]),fmt(mean(errors.map(Math.abs))),fmt(mean(errors))]);
+            button.textContent = "Largest miss";
+          }
+          stress.querySelector("p").textContent = "Summary uses the last "+sample.length+" displayed observations through the cursor (up to "+n+"). Jump searches the entire displayed period.";
+        }
+        if (t.uncertainty) {
+          const u = t.uncertainty, band = u.bands[rows[j][0]]?.[k];
+          const caption = document.createElement("p");
+          caption.textContent = band
+            ? "Historical 90% range for the change: "+band.map(v=>v.toFixed(2)).join(" to ")+" million barrels. Based on 104 earlier settled errors. Full test coverage "+(u.coverage[k]*100).toFixed(1)+"% across "+u.n+" estimates."
+            : "Fewer than 104 settled errors. No range was issued.";
+          risk.append(caption);
+        }
+        button.onclick = () => {
+          range.value = losses.indexOf(Math.max(...losses));
+          seek();
+        };
+      }
+
       const filter = document.querySelector(
         '#transfer [aria-label="Score period"]',
       );
@@ -2106,6 +2195,7 @@
             .map((name, n) => `<div><small>${name}</small><b>${delta(n === 2 ? quarter.signal : quarter.sites[n])}</b></div>`)
             .join("") + `<p>${quarter.scenes} paired scene${quarter.scenes === 1 ? "" : "s"} · Site temperatures relative to nearby ground. The anomaly uses ${quarter.years} prior matching quarter${quarter.years === 1 ? "" : "s"}.</p><p>Adding heat ${Math.abs(gain) < 0.0005 ? "left the error unchanged to three decimals" : (gain > 0 ? "reduced" : "increased") + " absolute error by " + Math.abs(gain).toFixed(3) + (t.unit === "USD per share" ? " USD per share" : t.unit === "USD millions" ? " million USD" : " percentage points")}.</p>`;
         }
+        stressAt(j,k);
         range.setAttribute("aria-valuetext", out.innerText);
       }
       function draw() {
@@ -2550,6 +2640,9 @@
       if (id === "transfer" && active !== undefined) return;
       const demos = new Map([
         ["port-talbot", [0,"Port Talbot shutdown"]],
+        ["ashland", [0,"Ashland furnace"]],
+        ["history", [1,"Cushing 4-week history"]],
+        ["expanding", [1,"Cushing 4-week expanding"]],
         ["redcar", [0,"Redcar furnace"]],
         ["four-week", [1,"Cushing 4-week spread"]],
         ["cushing", [1,"Cushing tail sensitivity"]],

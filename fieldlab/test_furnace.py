@@ -65,3 +65,42 @@ class StorageTests(TestCase):
         self.p[-1][2] = float("nan")
         with self.assertRaises(ValueError):
             forecast(self.s, self.p, 4)
+
+    def test_window_methods_use_settled_history(self):
+        for method in ["blend", "expand"]:
+            for h in [1, 4]:
+                with self.subTest(method=method, h=h):
+                    before = forecast(self.s, self.p, h, method=method)
+                    changed = [list(row) for row in self.s]
+                    for row in changed[-h:]:
+                        row[1] += 5000
+                    after = forecast(changed, self.p, h, method=method)
+                    self.assertEqual([r[3:] for r in before], [r[3:] for r in after])
+                    self.assertAlmostEqual(after[-1][2] - before[-1][2], 5)
+                    self.assertEqual(before[-1][4], forecast(self.s, self.p, h)[-1][4])
+
+
+class AshlandTests(TestCase):
+    def test_phase_boundaries(self):
+        rows = read("ashland.json")
+        result = redcar(rows, ashland=True)
+        for record in result["series"]:
+            self.assertFalse(record["day"].startswith("2015-12"))
+            self.assertEqual(record["active"], int(record["day"] < "2015-12"))
+        self.assertEqual(result["selected"], redcar(read("redcar.json"))["selected"])
+        self.assertEqual(result["train"], 0)
+        self.assertEqual(result["n"], sum(r["n"] for r in result["phases"]))
+
+
+class TimingTests(TestCase):
+    def test_only_settled_errors_enter_range(self):
+        from basis import uncertainty
+
+        rows = [[str(i), "Cushing", i, 0, 2, 4] for i in range(109)]
+        original = uncertainty(rows, 4)
+        self.assertEqual(list(original["bands"]), ["107", "108"])
+        for r in rows[104:]:
+            r[2] += 999
+        revised = uncertainty(rows, 4)
+        self.assertEqual(original["bands"]["107"], revised["bands"]["107"])
+        self.assertEqual(original["bands"]["107"][0], [-93, 93])

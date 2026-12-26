@@ -215,6 +215,10 @@ def build(a):
     site_images = {d:(name,g) for name,d,_,g in json.loads((Path(__file__).parent/"data/redcar.json").read_text())}
     for record in redcar["series"]:
         record["id"],record["grid"]=site_images[record["day"]]
+    ashland = trials.pop("ashland")
+    site_images = {d:(name,g) for name,d,_,g in json.loads((Path(__file__).parent/"data/ashland.json").read_text())}
+    for record in ashland["series"]:
+        record["id"],record["grid"]=site_images[record["day"]]
     for key, studies in trials.items():
         external[key].extend(studies)
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
@@ -261,6 +265,7 @@ def build(a):
         if name == "factory":
             study["granite"] = granite
             study["redcar"] = redcar
+            study["ashland"] = ashland
             study["revisit"] = repeat
             study["zug"] = zug
             study["calibrated"] = calibrated
