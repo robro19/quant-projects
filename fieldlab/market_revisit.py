@@ -13,11 +13,11 @@ FUNDS = "VTI VEA VWO VTV VUG VIG VXUS BND BNDX VGK VPL VBR VGT VHT VFH VIS VDC V
 PAIRS = ["Binance_BTCBUSD", "Bitfinex_BTCUST"]
 
 
-def gasoline(path, area):
+def inventory_levels(path, area, product="Total Gasoline"):
     book = xlrd.open_workbook(str(path))
     sheet = book.sheet_by_index(1)
     title = sheet.cell_value(2, 1)
-    if area not in title or "Total Gasoline" not in title:
+    if area not in title or product not in title:
         raise ValueError(title)
     result = {}
     for i in range(3, sheet.nrows):
@@ -36,10 +36,10 @@ def collect(folder):
     dates = [
         r[0] for r in json.loads((ROOT / "data/field.json").read_text())["oil"]["1"]
     ]
-    national = gasoline(folder / "WGTSTUS1", "U.S.")
+    national = inventory_levels(folder / "WGTSTUS1", "U.S.")
     gas = {}
     for k in ["1", "3"]:
-        region = gasoline(folder / f"WGTSTP{k}1", "PADD " + k)
+        region = inventory_levels(folder / f"WGTSTP{k}1", "PADD " + k)
         gas[k] = [[d, region[d], national[d]] for d in dates]
     iv = {
         d: v

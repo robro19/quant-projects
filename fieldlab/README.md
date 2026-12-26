@@ -1,5 +1,7 @@
 # Field Lab
 
+**[Michigan mill and Bitcoin weekend forecasts](LOCAL.md)** · On a second site, the Illinois model missed every operating image. A locally trained model matched 22 of 23 images in a separate test. Open [report.html](report.html) locally and choose **Factory heat → Compare models → Zug Island transfer** or **Michigan calibration**. [International comparisons](CROSS.md) include Europe, Japan, two distillate regions and two Bitcoin currencies. The [December 27 forecast](dec27.json) is pending.
+
 [Additional satellite and market tests](REVISIT.md) · On 103 other Granite City images, using earlier heat readings raised correct classifications from 71 to 85. Download [report.html](report.html) and choose **Factory heat → Compare models → Additional overpasses** to inspect the 18 errors. The same report includes six comparisons on gasoline inventories, Vanguard ETFs and Bitcoin pairs.
 
 **[Granite City thermal map and seven financial comparisons](GRANITE.md)** · Download [report.html](report.html) and open **Factory heat → Compare models → Granite City activity**. The classifier matched 48 of 57 later monthly operating labels at one site. The [separate earnings study](OHIO.md) measures financial forecast error.

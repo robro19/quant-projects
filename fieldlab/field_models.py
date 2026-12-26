@@ -48,15 +48,15 @@ def logistic(x, y):
     return expit(X @ fit.x), [center, scale, *fit.x]
 
 
-def heat(rows, *, multiple=False):
+def heat(rows, *, multiple=False, phase=active, training=lambda day: day < "2020"):
     if len({r[1] if multiple else r[1][:7] for r in rows}) != len(rows) or [
         r[1] for r in rows
     ] != sorted(r[1] for r in rows):
         raise ValueError("Duplicate or unordered month")
     good = [r for r in rows if r[2] >= 0.7 * 105**2]
     x = np.array([r[3] for r in good], float)
-    y = np.array([active(r[1]) for r in good])
-    train = np.array([r[1] < "2020" for r in good])
+    y = np.array([phase(r[1]) for r in good])
+    train = np.array([training(r[1]) for r in good], dtype=bool)
     if x.shape[1] != 441 or min(np.bincount(y[train], minlength=2)) < 6:
         raise ValueError("Insufficient training")
     # Median imputation and standardized effect sizes use only the development period.
@@ -115,7 +115,7 @@ def heat(rows, *, multiple=False):
     }
 
 
-def bitcoin(rows):
+def bitcoin(rows, *, weekend=False):
     if len({r[0] for r in rows}) != len(rows) or rows != sorted(rows):
         raise ValueError("Duplicate or unordered day")
     dates, v, iv = zip(*rows, strict=True)
@@ -135,11 +135,13 @@ def bitcoin(rows):
             np.mean(np.abs(np.diff(h[-8:]))),
             max(h[-7:]) - h[-1],
         ]
+        if weekend:
+            x = x[:4] + [int(date.fromisoformat(dates[t]).weekday() >= 5)]
         if len(history) >= 365 and dates[t] >= "2023":
             X, Y = zip(*history[-365:], strict=True)
             preds = [
                 np.exp(ridge(np.array(X)[:, :k], np.array(Y), np.array(x[:k]), 10))
-                for k in (3, 4, 6)
+                for k in (3, 4, len(x))
             ]
             result.append((dates[t], "BTC", v[t], *preds))
         history.append((x, log[t]))
@@ -159,7 +161,7 @@ def crude(rows):
     return result
 
 
-def markets(rows, *, risk_cap=None):
+def markets(rows, *, risk_cap=None, half_life=None):
     names = sorted({r[1] for r in rows})
     dates = sorted({r[0] for r in rows})
     if [(d, n) for d, n, *_ in rows] != [(d, n) for d in dates for n in names]:
@@ -177,28 +179,36 @@ def markets(rows, *, risk_cap=None):
     for t in range(24, len(dates)):
         train = r[t - 24 : t]
         mv = minimum_variance(train, 0.2)
-        cov = np.cov(train.T)
-        cov = 0.8 * cov + 0.2 * np.diag(np.diag(cov))
-        cov /= np.trace(cov)
+        if half_life is not None:
+            if half_life <= 0 or risk_cap is not None:
+                raise ValueError("Expected positive half-life and default cap")
+            weights = 2.0 ** (-np.arange(len(train) - 1, -1, -1) / half_life)
+            limited = minimum_variance(train, 0.2, weights=weights)
+        elif risk_cap is not None:
+            limited = minimum_variance(train, 0.2, risk_cap)
+        else:
+            cov = np.cov(train.T)
+            cov = 0.8 * cov + 0.2 * np.diag(np.diag(cov))
+            cov /= np.trace(cov)
 
-        # Ridge toward equal holdings, constrained to twice the uniform allocation.
-        def objective(w, c=cov):
-            return w @ c @ w + 0.02 * np.sum((w - equal) ** 2), 2 * c @ w + 0.04 * (
-                w - equal
+            # Ridge toward equal holdings, constrained to twice the uniform allocation.
+            def objective(w, c=cov):
+                return w @ c @ w + 0.02 * np.sum((w - equal) ** 2), 2 * c @ w + 0.04 * (
+                    w - equal
+                )
+
+            fit = minimize(
+                objective,
+                equal,
+                method="SLSQP",
+                jac=True,
+                bounds=[(0, 2 / len(names))] * len(names),
+                constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],
+                options={"ftol": 1e-10},
             )
-
-        fit = minimize(
-            objective,
-            equal,
-            method="SLSQP",
-            jac=True,
-            bounds=[(0, 2 / len(names))] * len(names),
-            constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],
-            options={"ftol": 1e-10},
-        )
-        if not fit.success:
-            raise ValueError("Allocation fit failed")
-        limited = fit.x if risk_cap is None else minimum_variance(train, 0.2, risk_cap)
+            if not fit.success:
+                raise ValueError("Allocation fit failed")
+            limited = fit.x
         w = np.stack([equal, mv, limited])
         turnover = abs(w - prior).sum(1)
         held = w * (1 + r[t])

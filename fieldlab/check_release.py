@@ -58,6 +58,16 @@ def main(browser):
             read(root / "heat_sensitivity.json"), read(dest / "heat_sensitivity.json")
         )
         shutil.copy(root / "heat_sensitivity.json", dest)
+        shutil.copy(root / "dec27.json", dest)
+        with (dest / "local.json").open("w") as f:
+            subprocess.run([sys.executable, "local_test.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "local.json"), read(dest / "local.json"))
+        equivalent(read(root / "dec27.json"), read(dest / "local.json")["pending"])
+        shutil.copy(root / "local.json", dest)
+        with (dest / "cross.json").open("w") as f:
+            subprocess.run([sys.executable, "cross.py"], cwd=dest, stdout=f, check=True)
+        equivalent(read(root / "cross.json"), read(dest / "cross.json"))
+        shutil.copy(root / "cross.json", dest)
         with (dest / "revisit.json").open("w") as f:
             subprocess.run([sys.executable, "revisit.py"], cwd=dest, stdout=f, check=True)
         equivalent(read(root / "revisit.json"), read(dest / "revisit.json"))

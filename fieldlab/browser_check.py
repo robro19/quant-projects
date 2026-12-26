@@ -107,6 +107,22 @@ def check(browser, width):
             with page.expect_download() as file:
                 page.click("#millExport")
             assert json.loads(file.value.path().read_text()) == extra
+            zug = exported["results"]["zug"]
+            page.get_by_role("button", name="Zug Island transfer").click()
+            assert "Michigan" in page.locator("#transfer h2").inner_text()
+            page.get_by_label("Scene date").press("Home")
+            assert page.locator("#sceneDay").inner_text() == zug["series"][0]["day"]
+            assert "Heat contrast" in page.locator("#pixelInfo").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            with page.expect_download() as file:
+                page.click("#millExport")
+            assert json.loads(file.value.path().read_text()) == zug
+            page.get_by_role("button", name="Michigan calibration").click()
+            assert "Local signal" in page.locator("#pixelInfo").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            with page.expect_download() as file:
+                page.click("#millExport")
+            assert json.loads(file.value.path().read_text()) == exported["results"]["calibrated"]
         for study in exported["results"]["external"]:
             page.locator("#experiments button").filter(has_text=study["title"]).click()
             assert page.locator("#transfer h2").inner_text() == study["title"]
@@ -120,6 +136,8 @@ def check(browser, width):
                 assert page.locator("#trace .thermal b").count() == 3
                 page.get_by_label("Plotted model").select_option("2")
                 assert "NaN" not in page.locator("#trace").inner_text()
+            if "pending" in study:
+                assert "2026-12-27" in page.locator("#transfer .estimate").inner_text()
             if "thermal" in study:
                 assert page.locator("#trace .thermal b").count() == 3
                 assert "Faircrest" in page.locator("#trace").text_content()

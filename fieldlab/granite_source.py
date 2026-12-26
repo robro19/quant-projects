@@ -40,12 +40,10 @@ def select(root):
     ]
 
 
-def measure(item, token):
+def measure(item, token, location=(-90.136073, 38.695049)):
     props = item["properties"]
     epsg = props.get("proj:epsg") or props["proj:code"]
-    xy = Transformer.from_crs(4326, epsg, always_xy=True).transform(
-        -90.136073, 38.695049
-    )
+    xy = Transformer.from_crs(4326, epsg, always_xy=True).transform(*location)
     a, b = [
         crop(item["assets"][k]["href"] + "?" + token, xy, 105, 105, 52)
         for k in ["lwir11", "qa_pixel"]
@@ -64,14 +62,21 @@ def measure(item, token):
     return [item["id"], props["datetime"][:10], int(valid.sum()), result]
 
 
-def collect(root, selector=select):
+def collect(root, selector=select, location=(-90.136073, 38.695049)):
     token = json.loads((root / "access.json").read_text())["token"]
 
     def fetch(item):
-        p = root / (item["id"] + ".json")
+        prefix = (
+            ""
+            if location == (-90.136073, 38.695049)
+            else f"{location[0]}_{location[1]}_"
+        )
+        p = root / (prefix + item["id"] + ".json")
         if not p.exists():
             try:
-                p.write_text(json.dumps(measure(item, token), allow_nan=False))
+                p.write_text(
+                    json.dumps(measure(item, token, location), allow_nan=False)
+                )
             except (ValueError, KeyError, OSError) as e:
                 print(item["id"], type(e).__name__, flush=True)
         return p

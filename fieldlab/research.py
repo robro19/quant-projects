@@ -159,9 +159,9 @@ def stock():
     return result, intervals
 
 
-def minimum_variance(train, shrink, cap=0.30):
+def minimum_variance(train, shrink, cap=0.30, *, weights=None):
     """Long only with a per-name cap and diagonal covariance shrinkage."""
-    cov = np.cov(train.T)
+    cov = np.cov(train.T, aweights=weights)
     cov = (1 - shrink) * cov + shrink * np.diag(np.diag(cov))
     cov = cov / np.trace(cov)
     n = len(cov)

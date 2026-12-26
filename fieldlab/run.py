@@ -176,6 +176,33 @@ def build(a):
         record["id"], record["grid"] = extra_grids[record["day"]]
     for key, studies in revisit.items():
         external[key].extend(studies)
+    cross = json.loads(Path(__file__).with_name("cross.json").read_text())
+    zug = cross.pop("factory")
+    zug["site"] = "Zug Island, Michigan"
+    site_grids = {
+        d: (name, values)
+        for name, d, _, values in json.loads(
+            (Path(__file__).parent / "data/zug.json").read_text()
+        )
+    }
+    for record in zug["series"]:
+        record["id"], record["grid"] = site_grids[record["day"]]
+    for key, studies in cross.items():
+        external[key].extend(studies)
+    local = json.loads(Path(__file__).with_name("local.json").read_text())
+    calibrated = local["factory"]
+    calibrated["site"] = "Zug Island, Michigan"
+    calibrated["local"] = True
+    second_grids = {
+        d: (name, values)
+        for name, d, _, values in json.loads(
+            (Path(__file__).parent / "data/zug_extra.json").read_text()
+        )
+    }
+    for record in calibrated["series"]:
+        record["id"], record["grid"] = second_grids[record["day"]]
+    local["btc"][0]["pending"] = local["pending"]
+    external["btc"].extend(local["btc"])
     lead = json.loads(Path(__file__).with_name("lead.json").read_text())
     for key, studies in lead.items():
         external[key].extend(studies)
@@ -220,6 +247,8 @@ def build(a):
         if name == "factory":
             study["granite"] = granite
             study["revisit"] = repeat
+            study["zug"] = zug
+            study["calibrated"] = calibrated
             study["gary"] = json.loads(
                 Path(__file__).with_name("mill.json").read_text()
             )

@@ -1907,12 +1907,12 @@
       const panel = $("#transfer");
       panel.hidden = false;
       panel.innerHTML = `
-        <small>PLANT ACTIVITY / GRANITE CITY, ILLINOIS</small>
-        <h2>Was the mill making steel?</h2>
-        <p>${t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
+        <small>PLANT ACTIVITY / ${t.site ? t.site.toUpperCase() : "GRANITE CITY, ILLINOIS"}</small>
+        <h2>${t.local ? "Does local calibration help?" : t.site ? "Can a model trained in Illinois recognize an idle mill in Michigan?" : "Was the mill making steel?"}</h2>
+        <p>${t.local ? "The model learned cell locations from Michigan images in 2013–16 and 2023–24. This test uses different years and images, but revisits the same shutdown." : t.site ? "The map follows the nine hottest squares. The model compares their average with the local 90th percentile. The two periods straddle one shutdown and exclude the transition." : t.phases ? "These additional images cover the same operating periods. The model combines the current reading with earlier ones. Their influence halves every 30 days and resets after a gap over 60 days." : "Estimate the documented operating phase from a single Landsat scene."} The rolling and coating lines can run while ironmaking is idle. A phase label cannot confirm activity on a specific day.</p>
         <div class="millGrid">
           <section class="millScene">
-            <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark learned cells</label></div>
+            <div class="millHead"><strong id="sceneDay"></strong><label><input type="checkbox" id="cells" checked/> Mark ${t.site && !t.local ? "hottest" : "learned"} cells</label></div>
             <canvas width="630" height="630" role="img" aria-label="North-up grid of temperature relative to nearby ground"></canvas>
             <div class="tempRamp"></div><div class="millHead"><small>−8 °C</small><small>Local median</small><small>+12 °C</small></div>
             <div class="sceneMove"><button aria-label="Earlier image">←</button><input type="range" aria-label="Scene date" min="0" max="${t.n-1}"/><button aria-label="Later image">→</button></div>
@@ -1922,8 +1922,8 @@
             <small>Probability of an active phase</small>
             <div id="millProb"></div><p id="phase"></p>
             <table><thead><tr><th>Model</th><th>Scene</th><th>Brier</th><th>Bal. acc.</th></tr></thead><tbody id="millRows"></tbody></table>
-            <p>Each square covers 150 m × 150 m. The outline marks nine locations selected on training data. Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
-            <p>${t.train} training months through 2019 · ${t.n} later test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
+            <p>Each square covers 150 m × 150 m. ${t.site && !t.local ? "The nine outlined squares can move between images." : "The outline marks nine locations selected on training data."} Grey cells lack enough clear pixels. Point to a square for its measurement.</p>
+            <p>${t.train} training months${t.local ? "" : " through 2019"} · ${t.n} ${t.site ? "Michigan" : "later"} test ${t.phases ? "images" : "months"} · ${t.candidates} candidate scenes. Some calendar months lack usable imagery.</p>
             <p>Lower Brier scores mean smaller probability errors. Balanced accuracy weights the two phases equally. Both metrics use the entire test window. Nearby dates share operating conditions.</p>
             ${t.phases ? `<p>With history, the model matched ${t.phases[0].correct[2]} of ${t.phases[0].n} idle images and ${t.phases[1].correct[2]} of ${t.phases[1].n} active images.</p>` : ""}
             <button id="nextMiss">Next missed image</button>
@@ -1943,14 +1943,14 @@
         $("#millProb").textContent=pct(r.p[2]);
         $("#phase").textContent="Documented phase · "+(r.active?"Making steel":"Steelmaking idle")+" / "+((r.p[2]>=.5)===!!r.active?"Matched":"Missed");
         $("#millRows").innerHTML=t.models.map((m,k)=>`<tr><td>${m}</td><td>${pct(r.p[k])}</td><td>${t.scores[k].toFixed(3)}</td><td>${pct(t.balanced[k])}</td></tr>`).join("");
-        info.textContent=r.id+" · "+r.grid.filter(v=>v!==null).length+" of 441 cells";
+        info.textContent=(t.site?(t.local?"Local signal ":"Heat contrast ")+r.signal.toFixed(2)+" °C · ":"")+r.id+" · "+r.grid.filter(v=>v!==null).length+" of 441 cells";
         canvas.setAttribute("aria-label",r.day+" surface temperature differences. Model estimate "+pct(r.p[2]));
         r.grid.forEach((v,k)=>{
           const x=30*(k%21),y=30*Math.floor(k/21), u=Math.min(1,Math.abs(v)/(v<0?8:12));
           const a=[249,246,232],b=v<0?[18,78,127]:[180,46,14];
           ctx.fillStyle=v===null?"#989fa5":"rgb("+a.map((c,i)=>Math.round(c*(1-u)+b[i]*u)).join(",")+")";
           ctx.fillRect(x,y,30,30);
-          if($("#cells").checked&&t.selected.includes(k)){
+          if($("#cells").checked&&(r.selected || t.selected).includes(k)){
             ctx.strokeStyle="#071c26";ctx.lineWidth=4;ctx.strokeRect(x+2,y+2,26,26);
             ctx.strokeStyle="white";ctx.lineWidth=1;ctx.strokeRect(x+5,y+5,20,20);
           }
@@ -1960,7 +1960,7 @@
         const r=canvas.getBoundingClientRect();
         const i=Math.floor((e.clientX-r.left)*21/r.width),j=Math.floor((e.clientY-r.top)*21/r.height);
         const k=i+j*21,v=t.series[+slider.value].grid[k];
-        info.textContent="Row "+(j+1)+" · Column "+(i+1)+" · "+(v==null?"Masked":(v>0?"+":"")+v.toFixed(2)+" °C")+(t.selected.includes(k)?" · Learned cell":"");
+        info.textContent="Row "+(j+1)+" · Column "+(i+1)+" · "+(v==null?"Masked":(v>0?"+":"")+v.toFixed(2)+" °C")+((t.series[+slider.value].selected || t.selected).includes(k)?(t.site&&!t.local?" · Hot cell":" · Learned cell"):"");
       };
       slider.oninput=show; $("#cells").onchange=show;
       buttons.forEach((b,k)=>b.onclick=()=>{slider.value=+slider.value+(k?1:-1);show();});
@@ -1973,7 +1973,7 @@
       $("#millExport").onclick=()=>{
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));
-        a.download=t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        a.download=t.local?"zug-local.json":t.site?"zug-island.json":t.phases?"granite-revisit.json":"granite-city.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       };
       show();
     }
@@ -1988,7 +1988,7 @@
       const buttons = [
         d.challenge,
         ...(d.gary ? [d.gary.eps, d.gary.margin] : []),
-        ...(d.granite ? [d.granite, d.revisit] : []),
+        ...(d.granite ? [d.granite, d.revisit, d.zug, d.calibrated] : []),
         ...(d.external || []),
         d.transfer,
       ].map((t) => {
@@ -2128,6 +2128,7 @@
       panel.innerHTML = `
         <small>HISTORICAL TEST &nbsp; / &nbsp; <span style="white-space:nowrap">${t.start} to ${t.end}</span></small>
         <h2>${t.title}</h2><p>${t.note}</p>
+        ${t.pending ? `<p class="estimate"><strong>Separate two-day forecast · ${t.pending.target} UTC · Pending</strong><br>${t.pending.models.map((m,j)=>m+" "+t.pending.forecasts[j].toFixed(2)+"%").join(" · ")}<br>Annualized realized volatility using data through ${t.pending.cutoff}. Excluded from the one-day scores.</p>` : ""}
         ${t.nowcast ? `<p class="estimate"><strong>Estimate for ${t.nowcast.target} · ${t.nowcast.level.toFixed(3)} million barrels</strong><br>Last reported level ${t.nowcast.last_level.toFixed(3)} million on ${t.nowcast.last_week}. The estimate has no observed outcome in this snapshot.</p>` : ""}
         <div class="compare-grid">
           <div>
